@@ -49,9 +49,12 @@ final class StandaloneAnalyzer {
 
     List<Issue> analyze(AnalysisConfiguration configuration) throws IOException {
         LogOutput previousTarget = SonarLintLogger.getTargetForCopy();
-        SonarLintLogger.setTarget(logger);
+        AnalysisLogOutput analysisLog = new AnalysisLogOutput(logger);
+        SonarLintLogger.setTarget(analysisLog);
         try {
-            return analyzeLocally(configuration);
+            List<Issue> issues = analyzeLocally(configuration);
+            analysisLog.checkForErrors();
+            return issues;
         } finally {
             SonarLintLogger.setTarget(previousTarget);
         }
