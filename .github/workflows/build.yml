@@ -2,13 +2,24 @@ name: Build and integration tests
 
 on:
   push:
+    branches:
+      - master
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  prepare:
+    uses: ./.github/workflows/prepare-maven.yml
+
   integration:
+    needs: prepare
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -20,7 +31,14 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      - name: Configure Maven repositories
+        run: install -D .github/maven-settings.xml "$HOME/.m2/settings.xml"
+      - name: Restore prepared Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ needs.prepare.outputs.cache-key }}
+          fail-on-cache-miss: true
       - name: Verify Maven Central packaging without signing or upload
         if: matrix.java == '17'
         run: mvn -B -ntp -Pcentral-release -Dgpg.skip=true clean verify
