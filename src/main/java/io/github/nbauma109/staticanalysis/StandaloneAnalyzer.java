@@ -83,7 +83,8 @@ final class StandaloneAnalyzer {
         try {
             container.startComponents();
             List<Issue> issues = runAnalysis(container, configuration);
-            return NativeNullGuard.retainUnproven(configuration, issues, logger);
+            issues = NativeNullGuard.retainUnproven(configuration, issues, logger);
+            return NativeImportGuard.retainUnproven(configuration, issues, logger);
         } finally {
             container.stopComponents();
         }
