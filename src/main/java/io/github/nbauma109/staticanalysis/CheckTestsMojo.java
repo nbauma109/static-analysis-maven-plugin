@@ -136,7 +136,10 @@ public final class CheckTestsMojo extends AbstractMojo {
             return List.of();
         }
         Map<String, String> properties = new TreeMap<>();
-        properties.put("sonar.java.binaries", project.getBuild().getOutputDirectory());
+        String productionOutput = project.getBuild().getOutputDirectory();
+        if (Files.isDirectory(Path.of(productionOutput))) {
+            properties.put("sonar.java.binaries", productionOutput);
+        }
         properties.put("sonar.java.test.binaries", project.getBuild().getTestOutputDirectory());
         List<String> classpath = new ArrayList<>();
         for (String element : project.getTestClasspathElements()) {

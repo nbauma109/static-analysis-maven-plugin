@@ -180,6 +180,16 @@ for goal in check check-tests; do
     done
 done
 
+test_only_fixture=src/it/native-test-only/pom.xml
+test_only_log="$logs/native-test-only.log"
+fixture_maven -B -ntp -f "$test_only_fixture" clean test-compile
+test ! -e src/it/native-test-only/target/classes
+test -f src/it/native-test-only/target/test-classes/example/TestOnlyIssues.class
+fixture_maven -B -ntp -f "$test_only_fixture" \
+    io.github.nbauma109:static-analysis-maven-plugin:"$plugin_version":check-tests | tee "$test_only_log"
+grep -E '\[WARNING\].*TestOnlyIssues\.java:[0-9]+ \[java:S1130\]' "$test_only_log"
+grep -F 'Native test-source Java analysis: 1 violation(s).' "$test_only_log"
+
 bash scripts/java-version-test.sh "$java_major"
 
 priority_fixture=src/it/priority-rules/pom.xml
