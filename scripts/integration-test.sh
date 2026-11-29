@@ -33,6 +33,18 @@ if grep -E '\[WARNING\].*Generated(Main|Test)\.java:[0-9]+ \[java:' "$logs/gener
     exit 1
 fi
 
+import_fixture=src/it/import-collision/pom.xml
+fixture_maven -B -ntp -f "$import_fixture" clean process-classes \
+    -DstaticAnalysis.profile=none -DstaticAnalysis.enabledRules=java:S1128 | tee "$logs/import-collision.log"
+grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.String' "$logs/import-collision.log"
+grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.util\.List' "$logs/import-collision.log"
+grep -E '\[WARNING\].*UnusedCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.Error' "$logs/import-collision.log"
+if grep -E '\[WARNING\].*[/]ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.Error' "$logs/import-collision.log"; then
+    echo "A required java.lang import must not be reported." >&2
+    exit 1
+fi
+grep -F 'Sonar analysis: 3 violation(s).' "$logs/import-collision.log"
+
 beta_fixture=src/it/beta-design/pom.xml
 fixture_maven -B -ntp -f "$beta_fixture" process-test-classes -DstaticAnalysis.profile=sonar-way | tee "$logs/beta-off.log"
 grep -F 'Activated 395 local Java rule(s).' "$logs/beta-off.log"
