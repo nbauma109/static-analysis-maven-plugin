@@ -47,7 +47,7 @@ public class Example {
 }
 JAVA
 
-gradle --no-daemon -p "$fixture" staticAnalysis | tee "$fixture/analysis.log"
+gradle --no-daemon --console=plain -p "$fixture" staticAnalysis 2>&1 | tee "$fixture/analysis.log"
 grep -F '[java:S1128]' "$fixture/analysis.log"
 
 cat > "$fixture/procyon.init.gradle" <<'GRADLE'
@@ -78,11 +78,11 @@ gradle.beforeProject { project ->
 GRADLE
 
 cd procyon-consumer
-./gradlew --no-daemon --max-workers=2 --no-parallel \
+./gradlew --no-daemon --console=plain --max-workers=2 --no-parallel \
     '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError' \
     --init-script "$fixture/procyon.init.gradle" staticAnalysis staticAnalysisTests \
-    | tee "$fixture/procyon.log"
+    2>&1 | tee "$fixture/procyon.log"
 for module in Procyon.Core Procyon.Reflection Procyon.Expressions Procyon.CompilerTools Procyon.Decompiler; do
-    grep -F "> Task :$module:staticAnalysis" "$fixture/procyon.log"
-    grep -F "> Task :$module:staticAnalysisTests" "$fixture/procyon.log"
+    grep -Ex "> Task :$module:staticAnalysis" "$fixture/procyon.log"
+    grep -Ex "> Task :$module:staticAnalysisTests" "$fixture/procyon.log"
 done

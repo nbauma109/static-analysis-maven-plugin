@@ -95,7 +95,7 @@ jobs:
           export PGP_PRIVATE_KEY="$(gpg --batch --armor --export-secret-keys)"
           export PGP_PASSPHRASE=''
           gradle --no-daemon -p gradle-plugin -PsignRelease clean publishAllPublicationsToCentralStagingRepository
-          python3 scripts/gradle-release-bundle.py --bundle
+          python3 scripts/gradle-release-bundle.py --bundle --verify-signatures
       - name: Check out Procyon consumer
         uses: actions/checkout@v7
         with:
