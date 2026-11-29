@@ -170,6 +170,26 @@ for compiler_release in 17 21 22 25; do
         | tee "$logs/modern-test-disabled-java-$compiler_release.log"
 done
 
+native_test_fixture=src/it/native-test-rules/pom.xml
+for goal in check check-tests; do
+    log="$logs/native-test-rules-$goal.log"
+    fixture_maven -B -ntp -f "$native_test_fixture" test-compile \
+        io.github.nbauma109:static-analysis-maven-plugin:"$plugin_version":"$goal" | tee "$log"
+    for rule in S1130 S5961; do
+        test "$(grep -Ec "\\[WARNING\\].*NativeTestIssues\\.java:[0-9]+ \\[java:$rule\\]" "$log")" -eq 1
+    done
+done
+
+test_only_fixture=src/it/native-test-only/pom.xml
+test_only_log="$logs/native-test-only.log"
+fixture_maven -B -ntp -f "$test_only_fixture" clean test-compile
+test ! -e src/it/native-test-only/target/classes
+test -f src/it/native-test-only/target/test-classes/example/TestOnlyIssues.class
+fixture_maven -B -ntp -f "$test_only_fixture" \
+    io.github.nbauma109:static-analysis-maven-plugin:"$plugin_version":check-tests | tee "$test_only_log"
+grep -E '\[WARNING\].*TestOnlyIssues\.java:[0-9]+ \[java:S1130\]' "$test_only_log"
+grep -F 'Native test-source Java analysis: 1 violation(s).' "$test_only_log"
+
 bash scripts/java-version-test.sh "$java_major"
 
 priority_fixture=src/it/priority-rules/pom.xml
