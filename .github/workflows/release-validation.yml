@@ -100,7 +100,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: nbauma109/procyon
-          ref: a6795139d057f2348d1660aaeddde0cb5e4d8d6e
+          ref: 093a64f295ec222018dac25852488473ff33ae29
           path: procyon-consumer
           persist-credentials: false
       - name: Verify plugin marker and Procyon wrapper against staged publication
