@@ -15,14 +15,15 @@ gradle -p gradle-plugin publishToMavenLocal
 ```
 
 The separate Gradle plugin artifact is
-`io.github.nbauma109:static-analysis-gradle-plugin:0.1.0-SNAPSHOT`.
+`io.github.nbauma109:static-analysis-gradle-plugin`. Its version is read from the root Maven project descriptor, so the two plugins always use the same release and snapshot version.
 
-Use the local plugin in a Java project's `settings.gradle`:
+For the first coordinated release (0.1.5), use the following repositories in a Java project's `settings.gradle` once the artifacts are published. For local development, use the exact snapshot version from the root `pom.xml` instead:
 
 ```groovy
 pluginManagement {
     repositories {
-        mavenLocal()
+        mavenLocal() // Local development only; omit for published releases.
+        mavenCentral()
         gradlePluginPortal()
     }
 }
@@ -33,7 +34,7 @@ Then configure `build.gradle`:
 ```groovy
 plugins {
     id 'java'
-    id 'io.github.nbauma109.static-analysis' version '0.1.0-SNAPSHOT'
+    id 'io.github.nbauma109.static-analysis' version '0.1.5'
 }
 
 repositories {
@@ -75,11 +76,8 @@ staticAnalysis {
 The Eclipse runtime must contain the updated separate `refactoring-cli` plugin. On headless
 Linux, provide a launcher executable wrapping Eclipse with `xvfb-run`.
 
-This is an experimental plugin built for Java projects; it is not published to the Gradle
-Plugin Portal yet. The shared analysis code is currently compiled into both plugin
-artifacts, allowing a minimal change to the existing Maven build. The long-term
-publishing layout can extract these files into a common library without changing the
-analysis engine or its configuration contract.
+This plugin is distributed via Maven Central, including its Gradle plugin marker, rather than the Gradle Plugin Portal. The shared analysis code is currently compiled into both plugin
+artifacts, allowing a minimal change to the existing Maven build. See the [coordinated release procedure](../docs/maven-central-release.md) for publication and validation.
 
 All original source code is GPL-3.0-only; see the root [LICENSE](../LICENSE) and
 [third-party notices](../THIRD_PARTY_NOTICES.md).

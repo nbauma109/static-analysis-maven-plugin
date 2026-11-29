@@ -1,9 +1,8 @@
-# Releasing the Maven plugin to Maven Central
+# Releasing the Maven and Gradle plugins to Maven Central
 
 The published Maven coordinates are
 `io.github.nbauma109:static-analysis-maven-plugin`.
-The Maven artifact requires Java 17 and Maven 3.9.9 or later. The Gradle
-adapter is a separate build and is **not** published by this procedure.
+The Maven artifact requires Java 17 and Maven 3.9.9 or later. The Gradle artifact is `io.github.nbauma109:static-analysis-gradle-plugin` and its plugin marker is `io.github.nbauma109.static-analysis:io.github.nbauma109.static-analysis.gradle.plugin`. Both are published to Maven Central with the same version as the Maven plugin, read directly from the root `pom.xml`.
 
 ## Existing GitHub publishing secrets
 
@@ -62,9 +61,9 @@ The first command verifies the main Maven plugin, sources, Javadoc, plugin
 descriptor, license and third-party notices without requiring secrets.
 The other commands check release preparation without pushing a tag.
 
-## Prepare the first release
+## Prepare a coordinated release
 
-Run the manual [Maven Release workflow](../.github/workflows/maven.yml)
+Run the manual [Release Maven and Gradle plugins workflow](../.github/workflows/maven.yml)
 on `master` after all tests pass. This follows the same workflow layout as
 `jd-util` and `jd-core-v0`. It requires the existing `SSH_PRIVATE_KEY` and
 `KNOWN_HOSTS` secrets to push release commits and tags through SSH.
@@ -78,12 +77,12 @@ mvn --no-transfer-progress -B -Dusername=git \
 ```
 
 The Maven Release Plugin selects the release version from
-`0.1.0-SNAPSHOT`, commits the release version, pushes the plain
-**`0.1.0` tag** without a `v` prefix, and advances the development
+the root Maven snapshot version (for example `0.1.5-SNAPSHOT`), commits the release version, pushes the plain
+**`0.1.5` tag** without a `v` prefix, and advances the development
 version. `release:perform` builds and installs the released project,
 while the tag-triggered workflows handle external publishing.
 
-The tag triggers two independent workflows:
+The manual workflow first builds and stages the Gradle plugin. The tag triggers two workflows:
 
 - [`release.yml`](../.github/workflows/release.yml) builds the release
   artifacts and creates the GitHub Release with the main, sources and Javadoc
@@ -91,7 +90,7 @@ The tag triggers two independent workflows:
 - [`publish.yml`](../.github/workflows/publish.yml) verifies the tag and
   project version match, loads `CENTRAL_TOKEN_USERNAME`,
   `CENTRAL_TOKEN_PASSWORD`, `PGP_PRIVATE_KEY` and `PGP_PASSPHRASE`,
-  signs the artifacts and publishes them to Sonatype Central.
+  signs the artifacts and publishes them to Sonatype Central. Its Maven and Gradle jobs run in parallel from the same tag; the Gradle job publishes the implementation and plugin marker together through the Central Publisher API, waits for `PUBLISHED`, and uses the same existing signing and Portal credentials. No Gradle Plugin Portal credentials are needed.
 
 The Central publishing plugin uses `autoPublish=true`, matching the other
 repositories. The Maven workflow pushes the tag using SSH rather than the
@@ -110,7 +109,7 @@ After publication, consumers can use:
 <plugin>
     <groupId>io.github.nbauma109</groupId>
     <artifactId>static-analysis-maven-plugin</artifactId>
-    <version>0.1.0</version>
+    <version>0.1.5</version>
     <executions>
         <execution>
             <goals>
@@ -126,12 +125,10 @@ The `check` goal runs after compilation, so execute
 
 ## Validation and failure handling
 
-The release-validation workflow runs packaging checks without
-signing credentials. A successful GitHub build does not verify Sonatype
+The release-validation workflow checks Maven packaging and signs a local Gradle staging repository with a disposable test key, validates the bundle and resolves the staged plugin marker and implementation in Procyon. It does not publish artifacts. A successful GitHub build does not verify Sonatype
 namespace access or signing credentials. If preparation fails before
 tagging, investigate and use `mvn release:rollback` when appropriate.
-After pushing a release tag, inspect the GitHub Release and Central publishing
-workflows and the Portal deployment rather than publishing the same version twice.
+After pushing a release tag, inspect both Central publishing jobs and their Portal deployments. Parallel publication is not atomic: if one succeeds and the other fails, do not rerun the successful job or create a new tag for the same version. Inspect the deployment before retrying only the failed job, and do not resubmit an already accepted deployment.
 
 See the [Maven Release Plugin documentation](https://maven.apache.org/maven-release/maven-release-plugin/)
 and [Central Publishing Maven Plugin documentation](https://central.sonatype.org/publish/publish-portal-maven/)

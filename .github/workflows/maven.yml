@@ -1,4 +1,4 @@
-name: Maven Release
+name: Release Maven and Gradle plugins
 
 on:
   workflow_dispatch:
@@ -7,11 +7,29 @@ permissions:
   contents: read
 
 concurrency:
-  group: maven-release
+  group: plugin-release
   cancel-in-progress: false
 
 jobs:
+  validate-gradle:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Validate Gradle build before creating the shared tag
+        run: gradle --no-daemon -p gradle-plugin build publishAllPublicationsToCentralStagingRepository
+
   release:
+    needs: validate-gradle
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
@@ -53,5 +71,5 @@ jobs:
           git config --global user.email "git@github.com"
           git config --global user.name "git"
 
-      - name: Release with Maven
+      - name: Prepare the shared release tag and advance the development version
         run: mvn --no-transfer-progress -B -Dusername=git -Darguments="-Dgpg.skip=true" release:clean release:prepare release:perform

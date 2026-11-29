@@ -1,4 +1,4 @@
-name: Publish to Maven Central
+name: Publish Maven and Gradle plugins to Maven Central
 
 on:
   push:
@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  publish-maven:
     runs-on: ubuntu-latest
-    name: Build and Publish
+    name: Publish Maven plugin to Maven Central
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
@@ -77,3 +77,33 @@ jobs:
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
         run: mvn --no-transfer-progress -B -Pcentral-release -Dgpg.skip=false deploy
+
+  publish-gradle:
+    name: Publish Gradle plugin and marker to Maven Central
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.2'
+      - name: Verify shared release version
+        run: python3 scripts/gradle-release-bundle.py --version "$GITHUB_REF_NAME"
+      - name: Build and sign Gradle publications
+        env:
+          PGP_PRIVATE_KEY: ${{ secrets.PGP_PRIVATE_KEY }}
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+        run: gradle --no-daemon -p gradle-plugin -PsignRelease clean build publishAllPublicationsToCentralStagingRepository
+      - name: Validate and assemble Central bundle
+        run: python3 scripts/gradle-release-bundle.py --bundle
+      - name: Deploy Gradle publications to Sonatype Central
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: bash scripts/publish-gradle-central.sh
