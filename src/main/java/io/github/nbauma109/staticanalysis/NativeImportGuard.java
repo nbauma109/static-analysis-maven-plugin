@@ -132,6 +132,9 @@ final class NativeImportGuard {
         if (name.isEmpty() || name.contains(".") || name.equals("*")) {
             return false;
         }
+        if (hasDuplicate(unit, declaration, qualified)) {
+            return false;
+        }
         TypeElement imported = task.getElements().getTypeElement(qualified);
         TypeElement local = task.getElements().getTypeElement(unit.getPackageName() + "." + name);
         if (imported == null || local == null || imported.equals(local)) {
@@ -140,6 +143,16 @@ final class NativeImportGuard {
         ReferenceScanner scanner = new ReferenceScanner(trees, imported);
         scanner.scan(unit, null);
         return scanner.referenced;
+    }
+
+    private static boolean hasDuplicate(CompilationUnitTree unit, ImportTree declaration, String qualified) {
+        for (ImportTree other : unit.getImports()) {
+            if (other != declaration && !other.isStatic()
+                    && qualified.equals(other.getQualifiedIdentifier().toString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<String> compilerOptions(Map<String, String> properties) {

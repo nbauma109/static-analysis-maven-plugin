@@ -34,7 +34,7 @@ if grep -E '\[WARNING\].*Generated(Main|Test)\.java:[0-9]+ \[java:' "$logs/gener
 fi
 
 import_fixture=src/it/import-collision/pom.xml
-fixture_maven -B -ntp -f "$import_fixture" clean process-classes \
+fixture_maven -B -ntp -f "$import_fixture" clean process-test-classes \
     -DstaticAnalysis.profile=none -DstaticAnalysis.enabledRules=java:S1128 | tee "$logs/import-collision.log"
 grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.String' "$logs/import-collision.log"
 grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.util\.List' "$logs/import-collision.log"
