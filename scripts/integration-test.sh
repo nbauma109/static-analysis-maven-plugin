@@ -36,13 +36,14 @@ fi
 import_fixture=src/it/import-collision/pom.xml
 fixture_maven -B -ntp -f "$import_fixture" clean process-test-classes \
     -DstaticAnalysis.profile=none -DstaticAnalysis.enabledRules=java:S1128 | tee "$logs/import-collision.log"
-grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.String' "$logs/import-collision.log"
-grep -E '\[WARNING\].*ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.util\.List' "$logs/import-collision.log"
-grep -E '\[WARNING\].*UnusedCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.Error' "$logs/import-collision.log"
-if grep -E '\[WARNING\].*[/]ImportCollision\.java:[0-9]+.*\[java:S1128\].*java\.lang\.Error' "$logs/import-collision.log"; then
+grep -E '\[WARNING\].*/ImportCollision\.java:4 \[java:S1128\].*java\.lang classes are always implicitly imported' "$logs/import-collision.log"
+grep -E '\[WARNING\].*/ImportCollision\.java:5 \[java:S1128\].*java\.util\.List' "$logs/import-collision.log"
+grep -E '\[WARNING\].*/UnusedCollision\.java:3 \[java:S1128\].*java\.lang classes are always implicitly imported' "$logs/import-collision.log"
+if grep -E '\[WARNING\].*/ImportCollision\.java:3 \[java:S1128\]' "$logs/import-collision.log"; then
     echo "A required java.lang import must not be reported." >&2
     exit 1
 fi
+test "$(grep -Ec '\[WARNING\].*\[java:S1128\]' "$logs/import-collision.log")" -eq 3
 grep -F 'Sonar analysis: 3 violation(s).' "$logs/import-collision.log"
 
 beta_fixture=src/it/beta-design/pom.xml
