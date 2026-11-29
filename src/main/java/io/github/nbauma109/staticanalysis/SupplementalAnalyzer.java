@@ -284,12 +284,20 @@ final class SupplementalAnalyzer {
                 if (parent != null && parent.getLeaf() instanceof ClassTree
                         && symbol instanceof VariableElement field
                         && symbol.getKind() == ElementKind.FIELD
-                        && symbol.getModifiers().contains(Modifier.PRIVATE)
-                        && !symbol.getModifiers().contains(Modifier.FINAL)) {
+                        && isFinalityCandidate(field, tree)) {
                     fields.put(field, tree);
                 }
             }
             return super.visitVariable(tree, unused);
+        }
+
+        private static boolean isFinalityCandidate(VariableElement field, VariableTree declaration) {
+            Set<Modifier> modifiers = field.getModifiers();
+            return modifiers.contains(Modifier.PRIVATE)
+                    && !modifiers.contains(Modifier.FINAL)
+                    && !modifiers.contains(Modifier.STATIC)
+                    && !modifiers.contains(Modifier.VOLATILE)
+                    && declaration.getModifiers().getAnnotations().isEmpty();
         }
 
         @Override
