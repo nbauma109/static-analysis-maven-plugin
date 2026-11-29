@@ -1,16 +1,21 @@
+import groovy.xml.XmlSlurper
+
 plugins {
     id 'java-gradle-plugin'
     id 'maven-publish'
+    id 'signing'
 }
 
 group = 'io.github.nbauma109'
-version = '0.1.0-SNAPSHOT'
+version = new XmlSlurper().parse(file('../pom.xml')).version.text()
 
 repositories {
     mavenCentral()
 }
 
 java {
+    withSourcesJar()
+    withJavadocJar()
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
     }
@@ -63,7 +68,20 @@ tasks.named('test') {
     systemProperty 'staticAnalysis.reliabilityFixtureDirectory', file('../src/it/reliability/src/main/java').absolutePath
 }
 
+tasks.named('jar') {
+    from('..') {
+        include 'LICENSE', 'COPYRIGHT.md', 'ECLIPSE-JDT-LINKING-EXCEPTION.md', 'THIRD_PARTY_NOTICES.md'
+        into 'META-INF'
+    }
+}
+
 publishing {
+    repositories {
+        maven {
+            name = 'CentralStaging'
+            url = layout.buildDirectory.dir('central-staging')
+        }
+    }
     publications.withType(MavenPublication).configureEach {
         pom {
             name = 'Static Analysis Gradle Plugin'
@@ -71,13 +89,30 @@ publishing {
             url = 'https://github.com/nbauma109/static-analysis-maven-plugin'
             licenses {
                 license {
-                    name = 'GNU General Public License, Version 3'
+                    name = 'GNU General Public License, Version 3 only, with Eclipse JDT linking exception'
                     url = 'https://www.gnu.org/licenses/gpl-3.0.html'
                 }
             }
+            developers {
+                developer {
+                    id = 'nbauma109'
+                    name = 'nbauma109'
+                    url = 'https://github.com/nbauma109'
+                }
+            }
             scm {
+                connection = 'scm:git:https://github.com/nbauma109/static-analysis-maven-plugin.git'
+                developerConnection = 'scm:git:ssh://git@github.com/nbauma109/static-analysis-maven-plugin.git'
                 url = 'https://github.com/nbauma109/static-analysis-maven-plugin'
             }
         }
+    }
+}
+
+if (providers.gradleProperty('signRelease').isPresent()) {
+    signing {
+        useInMemoryPgpKeys(providers.environmentVariable('PGP_PRIVATE_KEY').get(),
+                providers.environmentVariable('PGP_PASSPHRASE').get())
+        sign publishing.publications
     }
 }

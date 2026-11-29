@@ -100,8 +100,7 @@ If the initial release has not yet appeared in the configured Maven plugin
 repositories, use the [0.1.0 GitHub Release](https://github.com/nbauma109/static-analysis-maven-plugin/releases/tag/0.1.0)
 or install the plugin locally; Maven Central indexing may lag behind the
 release workflow. The [release procedure](docs/maven-central-release.md)
-documents publishing. The separate Gradle adapter is not published by this
-Maven release.
+documents publishing. The same release version is used for the Gradle adapter and Maven plugin; both are published to Maven Central.
 
 ### Development preview: detect more SonarCloud findings
 
@@ -281,9 +280,7 @@ directory are not automatically recognized by this path-based policy.
 A separate Gradle binary plugin is maintained in [gradle-plugin](gradle-plugin/README.md),
 using the same offline SonarJava rule catalog and Eclipse cleanup report importer as this Maven
 plugin. Its identifier is `io.github.nbauma109.static-analysis` and it provides the
-`staticAnalysis` task, also attached to the Java `check` lifecycle. The Gradle adapter
-is not yet released to the Gradle Plugin Portal; see its README for how to build and
-publish a local snapshot with Gradle 9.9.2.
+`staticAnalysis` task, also attached to the Java `check` lifecycle. The Gradle adapter is published through Maven Central rather than the Gradle Plugin Portal; see its README for configuration and local development with Gradle 9.9.2.
 
 ## License
 
