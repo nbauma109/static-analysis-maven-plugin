@@ -10,8 +10,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  prepare:
+    uses: ./.github/workflows/prepare-maven.yml
+
   release-artifacts:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +27,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+      - name: Configure Maven repositories
+        run: install -D .github/maven-settings.xml "$HOME/.m2/settings.xml"
+      - name: Restore prepared Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ needs.prepare.outputs.cache-key }}
+          fail-on-cache-miss: true
       - name: Build source and Javadoc archives without publishing
         run: mvn -B -ntp -Pcentral-release -Dgpg.skip=true clean verify
       - name: Inspect Maven release outputs
