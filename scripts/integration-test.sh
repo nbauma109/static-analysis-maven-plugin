@@ -222,10 +222,32 @@ for compiler_release in 17 21 22 25; do
 done
 
 native_test_fixture=src/it/native-test-rules/pom.xml
+native_test_goal="io.github.nbauma109:static-analysis-maven-plugin:$plugin_version"
+fixture_maven -B -ntp -f "$native_test_fixture" test-compile \
+    "$native_test_goal:check" | tee "$logs/native-test-rules-production-only.log"
+if grep -E '\[WARNING\].*NativeTestIssues\.java:[0-9]+ \[java:' "$logs/native-test-rules-production-only.log"; then
+    echo "Production analysis must not report test-source findings." >&2
+    exit 1
+fi
+
+if fixture_maven -B -ntp -f "$native_test_fixture" "$native_test_goal:check-tests" \
+        > "$logs/native-test-rules-strict.log" 2>&1; then
+    echo "Expected configured strict test analysis to fail." >&2
+    exit 1
+fi
+grep -F 'Test-source analysis found' "$logs/native-test-rules-strict.log"
+
+if fixture_maven -B -ntp -f "$native_test_fixture" "$native_test_goal:check" \
+        -DstaticAnalysis.includeTests=true > "$logs/native-test-rules-combined-strict.log" 2>&1; then
+    echo "Expected configured strict combined analysis to fail." >&2
+    exit 1
+fi
+grep -F 'Sonar found' "$logs/native-test-rules-combined-strict.log"
+
 for goal in check check-tests; do
     log="$logs/native-test-rules-$goal.log"
-    fixture_maven -B -ntp -f "$native_test_fixture" test-compile \
-        io.github.nbauma109:static-analysis-maven-plugin:"$plugin_version":"$goal" | tee "$log"
+    fixture_maven -B -ntp -f "$native_test_fixture" "$native_test_goal:$goal" \
+        -DstaticAnalysis.includeTests=true -DstaticAnalysis.failOnViolation=false | tee "$log"
     for rule in S1130 S5961; do
         test "$(grep -Ec "\\[WARNING\\].*NativeTestIssues\\.java:[0-9]+ \\[java:$rule\\]" "$log")" -eq 1
     done
