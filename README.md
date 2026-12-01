@@ -57,12 +57,12 @@ mvn package
 ```
 
 For the fastest local check **before committing or pushing**, run
-`mvn process-classes`. This compiles production Java sources and runs the
+`mvn process-test-classes`. This compiles production Java sources and runs the
 strict static analysis goal immediately, without waiting for tests or
 packaging. Fix any reported violations and rerun the command before
 sending changes to GitHub.
 
-The `check` goal is **automatically bound to `process-classes`**, after
+The `check` goal is **automatically bound to `process-test-classes`**, after
 `compile` and before tests and packaging. Its Maven goal descriptor already
 declares that phase, so there is no need to repeat a `<phase>` element in the
 plugin configuration. This binding runs analysis during `mvn test`,
@@ -78,7 +78,7 @@ eight-rule `priority` default.
 
 Violations appear as source-located **Maven warnings**. The recommended
 `<failOnViolation>true</failOnViolation>` setting **fails the build as soon
-as the `check` goal finds violations at `process-classes`**, before later
+as the `check` goal finds violations at `process-test-classes`**, before later
 lifecycle phases run. This gives developers and automated coding agents a
 clear failure to investigate and fix, rather than allowing the build to
 succeed with unresolved findings. The plugin's underlying default remains
@@ -134,12 +134,13 @@ then use the following configuration in a consuming project's
 </plugin>
 ```
 
-No explicit phase is needed: `check` runs at `process-classes`, and
-`check-tests` runs at `process-test-classes`, after test compilation and
-before tests execute. For production-only feedback, run
-`mvn process-classes`. For both production and test-source feedback,
-run `mvn process-test-classes`; both goals fail at their respective
-phases if findings remain. Do not replace the published `0.1.0` version
+No explicit phase is needed: both goals run at `process-test-classes`,
+after test compilation and before tests execute. The `check` goal analyzes
+production sources by default; `check-tests` analyzes test sources separately.
+For combined analysis through `check` alone, set `staticAnalysis.includeTests=true`
+and do not invoke `check-tests` separately. For an advisory run, the explicit
+command-line property `-DstaticAnalysis.failOnViolation=false` overrides a
+configured strict value for either goal. Do not replace the published `0.1.0` version
 with this development version unless it has been installed locally.
 
 The supplemental production checks cover selected `S3398` record
@@ -147,8 +148,8 @@ method-placement cases, `S9398` interface-nested classes, `S9438`
 private fields eligible for `final`, `S7467` unused catch variables,
 `S8786` high-cost unanchored whitespace regular-expression replacements,
 and a conservative `S2259` null dereference pattern involving
-null-tolerant helper methods. The test goal currently checks **`S7467`
-and `S8786`**, not the entire standard SonarJava profile against tests.
+null-tolerant helper methods. The test goal checks eligible native test-source rules and the supported
+supplemental test rules, not production-only rules.
 
 If the optional Eclipse cleanup engine is configured with
 `cleanup.make_variable_declarations_final` and
@@ -172,7 +173,8 @@ SonarCloud analyzer. See the [rule coverage policy](docs/sonar-way-versioning-an
 | Property | Default | Purpose |
 | --- | --- | --- |
 | `staticAnalysis.skip` | `false` | Skip analysis |
-| `staticAnalysis.failOnViolation` | `false` | Fail if any violation is reported |
+| `staticAnalysis.failOnViolation` | `false` | Fail if any violation is reported; an explicit command-line value overrides plugin configuration | 
+| `staticAnalysis.includeTests` | `false` | Include test sources in `check` for combined analysis; leave disabled when using `check-tests` |
 | `staticAnalysis.cognitiveComplexityThreshold` | `15` | Maximum allowed cognitive complexity |
 | `staticAnalysis.profile` | `priority` | `priority`, `complexity`, `sonar-way`, `sonar-way-standard`, `sonar-way-beta`, `reliability`, `sonar-way-reliability` or `none` |
 | `staticAnalysis.enabledRules` | empty | Comma-separated additional rule keys |
@@ -237,7 +239,7 @@ the pinned beta status, upstream deprecations and reporting differences.
 Example:
 
 ```sh
-mvn process-classes -DstaticAnalysis.profile=none -DstaticAnalysis.enabledRules=java:S100,java:S3776
+mvn process-test-classes -DstaticAnalysis.profile=none -DstaticAnalysis.enabledRules=java:S100,java:S3776
 ```
 
 Per-rule properties can also be supplied in the plugin configuration:
@@ -307,7 +309,7 @@ configuration:
 
 The bundled integration is covered by a narrowly scoped [GPLv3 section 7 Eclipse JDT linking exception](ECLIPSE-JDT-LINKING-EXCEPTION.md). The project's GPL-3.0-only license remains otherwise unchanged, and Eclipse dependencies retain EPL-2.0. The exception must be included in release artifacts alongside the unchanged GPL license and third-party notices.
 
-The embedded engine runs at `process-classes` with the existing `check` goal.
+The embedded engine runs at `process-test-classes` with the existing `check` goal.
 It calls the genuine Eclipse `VariableDeclarationFixCore` visitor to identify
 safe `final` modifiers; it does not rewrite source files or require an Eclipse
 workspace. The default embedded cleanup currently implements **only private-field

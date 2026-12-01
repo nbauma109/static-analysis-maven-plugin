@@ -15,6 +15,7 @@ import java.util.TreeMap;
 import java.util.Set;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DependencyResolutionRequiredException;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -35,6 +36,9 @@ public final class CheckTestsMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
+
+    @Parameter(defaultValue = "${session}", readonly = true, required = true)
+    private MavenSession session;
 
     @Parameter(defaultValue = "${plugin.artifacts}", readonly = true, required = true)
     private List<Artifact> pluginArtifacts;
@@ -78,9 +82,17 @@ public final class CheckTestsMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         int count = analyzeTests();
-        if (failOnViolation && count > 0) {
+        if (shouldFailOnViolation() && count > 0) {
             throw new MojoFailureException("Test-source analysis found " + count + " violation(s).");
         }
+    }
+
+    private boolean shouldFailOnViolation() {
+        return Optional.ofNullable(session)
+                .map(MavenSession::getUserProperties)
+                .map(properties -> properties.getProperty("staticAnalysis.failOnViolation"))
+                .map(Boolean::parseBoolean)
+                .orElse(failOnViolation);
     }
 
     private int analyzeTests() throws MojoExecutionException {

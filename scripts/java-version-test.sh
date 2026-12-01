@@ -27,6 +27,7 @@ for goal in check check-tests; do
     log="$logs/mixed-java-releases-$goal.log"
     fixture_maven -B -ntp -o -f "$fixture" clean test-compile \
         io.github.nbauma109:static-analysis-maven-plugin:"$plugin_version":"$goal" \
+        -DstaticAnalysis.includeTests=true \
         | tee "$log"
     test "$(grep -Ec '\[WARNING\].*ModernCatch\.java:[0-9]+ \[java:S7467\]' "$log")" -eq 1
     if grep -E '\[WARNING\].*(LegacyCatch|UnnamedCatch)\.java:[0-9]+ \[java:S7467\]' "$log"; then

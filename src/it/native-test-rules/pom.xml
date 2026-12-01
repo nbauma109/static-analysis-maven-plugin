@@ -31,6 +31,7 @@
                 <version>${staticAnalysis.pluginVersion}</version>
                 <configuration>
                     <profile>none</profile>
+                    <failOnViolation>true</failOnViolation>
                     <enabledRules>java:S1130,java:S5961</enabledRules>
                 </configuration>
             </plugin>

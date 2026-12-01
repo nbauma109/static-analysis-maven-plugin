@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DependencyResolutionRequiredException;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -42,6 +43,9 @@ public final class CheckMojo extends AbstractMojo {
     @Parameter(defaultValue = "${project}", readonly = true, required = true)
     private MavenProject project;
 
+    @Parameter(defaultValue = "${session}", readonly = true, required = true)
+    private MavenSession session;
+
     @Parameter(defaultValue = "${plugin.artifacts}", readonly = true, required = true)
     private List<Artifact> pluginArtifacts;
 
@@ -52,6 +56,10 @@ public final class CheckMojo extends AbstractMojo {
     /** Fail the build when violations are found. */
     @Parameter(property = "staticAnalysis.failOnViolation", defaultValue = "false")
     private boolean failOnViolation;
+
+    /** Include test sources for combined analysis instead of invoking check-tests separately. */
+    @Parameter(property = "staticAnalysis.includeTests", defaultValue = "false")
+    private boolean includeTests;
 
     /** Maximum cognitive complexity allowed for a method. */
     @Parameter(property = "staticAnalysis.cognitiveComplexityThreshold", defaultValue = "15")
@@ -129,7 +137,7 @@ public final class CheckMojo extends AbstractMojo {
         reportEclipseIssues(eclipse);
         int total = analysis.sonarIssues().size() + supplementalIssues.size()
                 + eclipse.findings().size();
-        if (failOnViolation && total > 0) {
+        if (shouldFailOnViolation() && total > 0) {
             if (eclipseEnabled) {
                 throw new MojoFailureException("Static analysis found " + total + " violation(s).");
             }
@@ -137,6 +145,14 @@ public final class CheckMojo extends AbstractMojo {
         }
     }
 
+
+    private boolean shouldFailOnViolation() {
+        return Optional.ofNullable(session)
+                .map(MavenSession::getUserProperties)
+                .map(properties -> properties.getProperty("staticAnalysis.failOnViolation"))
+                .map(Boolean::parseBoolean)
+                .orElse(failOnViolation);
+    }
 
     private List<SupplementalAnalyzer.Finding> preferEclipseFieldFinality(
             List<SupplementalAnalyzer.Finding> supplemental,
@@ -390,8 +406,10 @@ public final class CheckMojo extends AbstractMojo {
         for (Path file : scope.javaFiles(project.getCompileSourceRoots())) {
             paths.putIfAbsent(file, false);
         }
-        for (Path file : scope.javaFiles(project.getTestCompileSourceRoots())) {
-            paths.putIfAbsent(file, true);
+        if (includeTests) {
+            for (Path file : scope.javaFiles(project.getTestCompileSourceRoots())) {
+                paths.putIfAbsent(file, true);
+            }
         }
         List<JavaSourceFile> files = new ArrayList<>();
         for (Map.Entry<Path, Boolean> entry : paths.entrySet()) {
