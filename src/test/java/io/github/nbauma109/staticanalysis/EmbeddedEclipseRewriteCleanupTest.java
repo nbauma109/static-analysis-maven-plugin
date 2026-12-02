@@ -121,6 +121,48 @@ public class EmbeddedEclipseRewriteCleanupTest {
         assertEquals(List.of("10: while (true) {"), findings);
     }
 
+    @Test
+    public void reportsSuccessiveIfStatementsWithTheSameBlockThatFallsThrough() throws IOException {
+        List<String> findings = analyze("cleanup.one_if_rather_than_duplicate_blocks_that_fall_through", """
+                package example;
+
+                class Sample {
+                    private int count;
+
+                    int merged(int a, int b) {
+                        if (a > 0) {
+                            return 1;
+                        }
+                        if (b > 0) {
+                            return 1;
+                        }
+                        return 0;
+                    }
+
+                    void notFallingThrough(int a, int b) {
+                        if (a > 0) {
+                            count++;
+                        }
+                        if (b > 0) {
+                            count++;
+                        }
+                    }
+
+                    int differentBlocks(int a, int b) {
+                        if (a > 0) {
+                            return 1;
+                        }
+                        if (b > 0) {
+                            return 2;
+                        }
+                        return 0;
+                    }
+                }
+                """);
+
+        assertEquals(List.of("7: if (a > 0) {"), findings);
+    }
+
     /** Each finding is rendered as its line and the first line of the code it covers. */
     private List<String> analyze(String cleanup, String contents) throws IOException {
         Path project = folder.getRoot().toPath();

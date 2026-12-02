@@ -42,6 +42,7 @@ import org.eclipse.jdt.internal.corext.fix.ArrayWithCurlyFixCore.ArrayWithCurlyF
 import org.eclipse.jdt.internal.corext.fix.CompilationUnitRewriteOperationsFixCore.CompilationUnitRewriteOperation;
 import org.eclipse.jdt.internal.corext.fix.DoWhileRatherThanWhileFixCore.DoWhileRatherThanWhileFinder;
 import org.eclipse.jdt.internal.corext.fix.LinkedProposalModelCore;
+import org.eclipse.jdt.internal.corext.fix.OneIfRatherThanDuplicateBlocksThatFallThroughFixCore.OneIfRatherThanDuplicateBlocksThatFallThroughFinder;
 import org.eclipse.jdt.internal.corext.fix.ReturnExpressionFixCore.ReturnExpressionFinder;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.ModifierChangeOperation;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.VariableDeclarationFinder;
@@ -273,6 +274,12 @@ final class EmbeddedEclipseCleanupRunner {
         return parenthesizedVariable.get();
     }
 
+    private static List<CompilationUnitRewriteOperation> duplicateIfBlocks(CompilationUnit unit) {
+        List<CompilationUnitRewriteOperation> operations = new ArrayList<>();
+        unit.accept(new OneIfRatherThanDuplicateBlocksThatFallThroughFinder(operations));
+        return operations;
+    }
+
     private static void addDiagnostic(Source source, int start, int end, String cleanup,
             String message, List<EclipseCleanupRunner.Diagnostic> findings) {
         if (start < 0) {
@@ -348,7 +355,10 @@ final class EmbeddedEclipseCleanupRunner {
                 EmbeddedEclipseCleanupRunner::returnExpressions),
         DO_WHILE("cleanup.do_while_rather_than_while",
                 "Replace this while loop with a do-while loop, as its condition is true on entry.",
-                EmbeddedEclipseCleanupRunner::doWhileLoops);
+                EmbeddedEclipseCleanupRunner::doWhileLoops),
+        ONE_IF("cleanup.one_if_rather_than_duplicate_blocks_that_fall_through",
+                "Merge these successive if statements with identical blocks into one.",
+                EmbeddedEclipseCleanupRunner::duplicateIfBlocks);
 
         private final String id;
         private final String message;
