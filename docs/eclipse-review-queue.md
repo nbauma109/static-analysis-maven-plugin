@@ -7,8 +7,8 @@ twelve pinned-engine duplicate mappings and one verified supplemental rule overl
 
 | Backlog | Count | Current policy |
 | --- | ---: | --- |
-| Potential overlaps without exact-once verification | 22 | Do not add a duplicate mapping yet |
-| Unclassified Eclipse options | 78 | Do not enable as recommended warnings yet |
+| Potential overlaps without exact-once verification | 24 | Do not add a duplicate mapping yet |
+| Unclassified Eclipse options | 76 | Do not enable as recommended warnings yet |
 | **Total needing evidence** | **100** | Preserve current profiles |
 
 ## Review sequencing
@@ -38,7 +38,7 @@ observations do not establish equivalence to Sonar rules,
 or validates that a warning is safe for the recommended profile.
 
 The pinned Sonar Way snapshot lists candidate rules for
-**16** of the unresolved entries
+**17** of the unresolved entries
 (all are potential overlaps), but being listed does **not** guarantee a rule
 is executable or active in the selected local profile. 8
 unresolved options have candidate rule identifiers absent from the pinned

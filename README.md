@@ -315,8 +315,11 @@ safe `final` modifiers; it does not rewrite source files or require an Eclipse
 workspace. Without a profile, only **private-field finality** runs. A supplied
 `eclipseCleanupProfile` selects finality (both
 `cleanup.make_variable_declarations_final` and
-`cleanup.make_private_fields_final`) and/or the opt-in
-`cleanup.array_with_curly` array initializer shorthand. Other enabled cleanup
+`cleanup.make_private_fields_final`) and/or these opt-in cleanups:
+`cleanup.array_with_curly`, `cleanup.return_expression`,
+`cleanup.do_while_rather_than_while`,
+`cleanup.one_if_rather_than_duplicate_blocks_that_fall_through` and
+`cleanup.invert_equals`. Other enabled cleanup
 options are rejected explicitly rather than silently ignored. See the
 [embedded engine description](docs/eclipse-cleanup-integration.md#embedded-engine-compatibility).
 The Gradle adapter uses the same engine when no executable is configured, as

@@ -14,9 +14,9 @@ was corrected: `cleanup.boolean_literal` converts `Boolean.TRUE` and
 
 | Classification | Options | Verification status |
 | --- | ---: | --- |
-| Potential Sonar overlap | 35 | Real combined-engine comparison still needed for most |
+| Potential Sonar overlap | 37 | Real combined-engine comparison still needed for most |
 | Eclipse candidate | 14 | Distinct on selected fixtures, not a universal exclusivity guarantee |
-| Review | 78 | Actual overlap, usefulness or transformation scope not settled |
+| Review | 76 | Actual overlap, usefulness or transformation scope not settled |
 | Aesthetics | 2 | Available only through the separate opt-in aesthetics profile |
 | Style policy | 18 | Preferences disabled unless selected explicitly |
 | **Total** | **147** | |
@@ -99,6 +99,14 @@ rules in the pinned analyzer but are not in its versioned Sonar Way snapshot.
 A finding is therefore complementary **relative to the selected profile**,
 not necessarily to the complete SonarJava rule inventory.
 
+## Embedded cleanup candidates
+
+`cleanup.return_expression` resembles `S1488`, active in pinned Sonar Way, and
+`cleanup.invert_equals` resembles `S1132`, which it does not activate. Both
+overlaps are partial and neither is suppressed: with `S1488` active, a
+declaration that is immediately returned is reported by both engines. See the
+[Procyon comparison](eclipse-cleanup-integration.md#embedded-rewrite-cleanups).
+
 ## Prioritized validation queue
 
 All unresolved candidates have now been assigned a **review priority and test
@@ -110,8 +118,8 @@ is safe or a Sonar duplicate.
 
 ## What remains
 
-**22 candidate overlap classifications** lack a fully verified
-combined-engine deduplication mapping. An additional **78 options**
+**24 candidate overlap classifications** lack a fully verified
+combined-engine deduplication mapping. An additional **76 options**
 remain under review. These are review work items, not confirmed duplicates.
 
 Our opt-in Eclipse profiles separately provide **3 maintainability**, **13 broad

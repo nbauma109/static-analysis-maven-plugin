@@ -18,12 +18,16 @@ private-field finality edit without any Eclipse workbench. Calling
 `createChange()` is not workspace-free, so the embedded engine extracts
 the cleanup visitor's findings instead of applying the resulting change.
 
-The embedded mode implements two cleanups:
+The embedded mode implements these cleanups:
 
 | Profile settings | JDT visitor | Without a profile |
 | --- | --- | --- |
 | `cleanup.make_variable_declarations_final` and `cleanup.make_private_fields_final` | `VariableDeclarationFixCore.VariableDeclarationFinder` | enabled |
 | `cleanup.array_with_curly` | `ArrayWithCurlyFixCore.ArrayWithCurlyFinder` | disabled (aesthetic opt-in) |
+| `cleanup.return_expression` | `ReturnExpressionFixCore.ReturnExpressionFinder` | disabled (opt-in) |
+| `cleanup.do_while_rather_than_while` | `DoWhileRatherThanWhileFixCore.DoWhileRatherThanWhileFinder` | disabled (opt-in) |
+| `cleanup.one_if_rather_than_duplicate_blocks_that_fall_through` | `OneIfRatherThanDuplicateBlocksThatFallThroughFixCore.OneIfRatherThanDuplicateBlocksThatFallThroughFinder` | disabled (opt-in) |
+| `cleanup.invert_equals` | `InvertEqualsFixCore.InvertEqualsFinder` | disabled (opt-in) |
 
 The array cleanup reports a declaration or field whose `new T[] {...}` creation
 can be written as the initializer alone. As in Eclipse, it also reports
@@ -34,6 +38,39 @@ which the pinned SonarJava 8.6.0.37351 does not contain, covers the creations wi
 an explicit initializer. On [Procyon](https://github.com/nbauma109/procyon) at
 `d7658621`, the JDT visitor reported all 48 SonarCloud `S9439` findings on the
 same file and line, plus 30 zero-length creations that `S9439` did not report.
+
+### Embedded rewrite cleanups
+
+The last four finders produce rewrite operations that do not expose their nodes.
+Each operation is applied to its own in-memory `CompilationUnitRewrite`, and the
+resulting text edit gives the reported range. Nothing is written to the sources.
+
+| Cleanup | Reported | Limits |
+| --- | --- | --- |
+| `cleanup.return_expression` | A local variable declared or assigned immediately before it is returned | One finding per block in a run, as in a single Eclipse pass |
+| `cleanup.do_while_rather_than_while` | A `while` loop whose condition is known to be true on entry, including `while (true)` | See the parentheses limitation below |
+| `cleanup.one_if_rather_than_duplicate_blocks_that_fall_through` | Successive `if` statements without `else` whose identical blocks return, throw, break or continue | |
+| `cleanup.invert_equals` | `equals` or `equalsIgnoreCase` with a constant, enum constant, `this` or string concatenation as argument | Inverting changes behavior if the receiver is `null` |
+
+JDT Core Manipulation 1.21.0 loops forever in the do-while finder when it traces
+the value of a condition through code that reads a variable in parentheses, such
+as `(index) + 1`. A loop with a non-constant condition is therefore not examined
+when its enclosing member contains a parenthesized variable.
+
+On Procyon at `4826ad2e`, with source level 8 and only JUnit on the classpath,
+the four cleanups reported:
+
+| Cleanup | Findings (files) | SonarCloud comparison |
+| --- | --- | --- |
+| `cleanup.return_expression` | 36 (25) | The only open `S1488` finding is matched on the same line. Of the 35 others, 23 are an assignment followed by a return and 12 are annotated declarations |
+| `cleanup.do_while_rather_than_while` | 24 (12) | No equivalent rule identified |
+| `cleanup.one_if_rather_than_duplicate_blocks_that_fall_through` | 66 (44) | None of the 76 open `S1871` findings is on the same file and line |
+| `cleanup.invert_equals` | 11 (5) | `S1132` is not active in the project's quality profile, so there is nothing to compare |
+
+These counts have not been compared with a real Eclipse run. No duplicate
+suppression is configured for these cleanups, so `return_expression` and an
+active `S1488` both report an unannotated declaration that is immediately
+returned.
 
 The Maven goal and the Gradle `staticAnalysis` task use the embedded engine for
 production sources whenever no Eclipse executable is configured. The Gradle
