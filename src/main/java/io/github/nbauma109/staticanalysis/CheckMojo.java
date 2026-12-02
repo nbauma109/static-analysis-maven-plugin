@@ -157,35 +157,14 @@ public final class CheckMojo extends AbstractMojo {
     private List<SupplementalAnalyzer.Finding> preferEclipseFieldFinality(
             List<SupplementalAnalyzer.Finding> supplemental,
             List<EclipseCleanupRunner.Diagnostic> eclipse) {
-        if (supplemental.isEmpty() || eclipse.isEmpty()) {
-            return supplemental;
-        }
-        Set<String> eclipseFields = new LinkedHashSet<>();
-        for (EclipseCleanupRunner.Diagnostic finding : eclipse) {
-            if (isPrivateFieldFinality(finding)) {
-                eclipseFields.add(finding.file() + ":" + finding.line());
-            }
-        }
-        List<SupplementalAnalyzer.Finding> retained = new ArrayList<>();
-        for (SupplementalAnalyzer.Finding finding : supplemental) {
-            if ("java:S9438".equals(finding.rule())
-                    && eclipseFields.contains(finding.file() + ":" + finding.line())) {
-                continue;
-            }
-            retained.add(finding);
-        }
+        List<SupplementalAnalyzer.Finding> retained =
+                EclipseDuplicateFilter.withoutFieldFinalityDuplicates(supplemental, eclipse);
         int replaced = supplemental.size() - retained.size();
         if (replaced > 0) {
             getLog().info("Equivalent private-field findings provided by Eclipse: "
                     + replaced + ".");
         }
-        return List.copyOf(retained);
-    }
-
-    private static boolean isPrivateFieldFinality(EclipseCleanupRunner.Diagnostic finding) {
-        return finding.startOffset() == finding.endOffset()
-                && ("VariableDeclarationCleanUpCore".equals(finding.cleanup())
-                || "cleanup.make_private_fields_final".equals(finding.cleanup()));
+        return retained;
     }
 
     private EclipseCleanupRunner.Result analyzeEclipse(List<Issue> sonarIssues)

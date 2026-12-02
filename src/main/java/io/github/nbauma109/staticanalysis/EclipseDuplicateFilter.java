@@ -5,9 +5,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.sonarsource.sonarlint.core.analysis.api.ClientInputFile;
 import org.sonarsource.sonarlint.core.analysis.api.Issue;
 import org.sonarsource.sonarlint.core.commons.api.TextRange;
@@ -189,5 +191,31 @@ final class EclipseDuplicateFilter {
             }
         }
         return starts;
+    }
+
+    /** Drops supplemental field-finality findings that Eclipse reports on the same line. */
+    static List<SupplementalAnalyzer.Finding> withoutFieldFinalityDuplicates(
+            List<SupplementalAnalyzer.Finding> supplemental,
+            List<EclipseCleanupRunner.Diagnostic> eclipse) {
+        Set<String> eclipseFields = new HashSet<>();
+        for (EclipseCleanupRunner.Diagnostic finding : eclipse) {
+            if (isPrivateFieldFinality(finding)) {
+                eclipseFields.add(finding.file() + ":" + finding.line());
+            }
+        }
+        List<SupplementalAnalyzer.Finding> retained = new ArrayList<>();
+        for (SupplementalAnalyzer.Finding finding : supplemental) {
+            if (!"java:S9438".equals(finding.rule())
+                    || !eclipseFields.contains(finding.file() + ":" + finding.line())) {
+                retained.add(finding);
+            }
+        }
+        return List.copyOf(retained);
+    }
+
+    private static boolean isPrivateFieldFinality(EclipseCleanupRunner.Diagnostic finding) {
+        return finding.startOffset() == finding.endOffset()
+                && ("VariableDeclarationCleanUpCore".equals(finding.cleanup())
+                || "cleanup.make_private_fields_final".equals(finding.cleanup()));
     }
 }

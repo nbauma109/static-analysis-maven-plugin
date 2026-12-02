@@ -61,7 +61,21 @@ rules, set `profile = 'none'` and
 `enabledRules = 'java:S3776,java:S100'`. The `ruleParameters` property accepts
 a nested map of case-sensitive upstream parameter names.
 
-Eclipse cleanup support is also opt-in:
+Eclipse cleanup support is also opt-in. Without `eclipseExecutable`, the bundled JDT engine
+runs inside Gradle on production sources (`staticAnalysis`) and test sources
+(`staticAnalysisTests`). No Eclipse installation is needed:
+
+```groovy
+staticAnalysis {
+    eclipseEnabled = true
+    // Optional; without a profile only private-field finality is checked.
+    eclipseCleanupProfile = file('eclipse-cleanups.xml')
+}
+```
+
+The embedded engine accepts the settings listed in the
+[integration guide](../docs/eclipse-cleanup-integration.md#embedded-engine-compatibility)
+and rejects any other enabled setting. For broader profiles, configure the external runtime:
 
 ```groovy
 staticAnalysis {

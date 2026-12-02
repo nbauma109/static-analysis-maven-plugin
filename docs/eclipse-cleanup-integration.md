@@ -18,10 +18,29 @@ private-field finality edit without any Eclipse workbench. Calling
 `createChange()` is not workspace-free, so the embedded engine extracts
 the cleanup visitor's findings instead of applying the resulting change.
 
-Currently only private-field finality is implemented in the embedded mode.
+The embedded mode implements two cleanups:
+
+| Profile settings | JDT visitor | Without a profile |
+| --- | --- | --- |
+| `cleanup.make_variable_declarations_final` and `cleanup.make_private_fields_final` | `VariableDeclarationFixCore.VariableDeclarationFinder` | enabled |
+| `cleanup.array_with_curly` | `ArrayWithCurlyFixCore.ArrayWithCurlyFinder` | disabled (aesthetic opt-in) |
+
+The array cleanup reports a declaration or field whose `new T[] {...}` creation
+can be written as the initializer alone. As in Eclipse, it also reports
+zero-length creations such as `new int[0]` (written `{}`), and leaves `var`
+declarations, assignments, arguments, returned values and creations whose array
+type differs from the declared type unchanged. SonarCloud's newer rule `S9439`,
+which the pinned SonarJava 8.6.0.37351 does not contain, covers the creations with
+an explicit initializer. On [Procyon](https://github.com/nbauma109/procyon) at
+`d7658621`, the JDT visitor reported all 48 SonarCloud `S9439` findings on the
+same file and line, plus 30 zero-length creations that `S9439` did not report.
+
+The Maven goal and the Gradle `staticAnalysis` task use the embedded engine for
+production sources whenever no Eclipse executable is configured. The Gradle
+`staticAnalysisTests` task also applies it to test sources.
 The original external CLI remains necessary for broader cleanup profiles.
 Unsupported enabled options in an embedded profile fail validation.
-Neither engine modifies Java sources when used through this Maven goal.
+Neither engine modifies Java sources.
 
 The embedded dependencies are Eclipse Public License 2.0 components.
 Check the complete transitive dependency inventory and upstream secondary

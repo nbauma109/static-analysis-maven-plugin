@@ -1,6 +1,6 @@
 "eclipse_option","example_workflow_enabled","triage","sonar_candidates","notes"
 "cleanup.module_imports","UNSPECIFIED","ECLIPSE_CANDIDATE","","Newer Java syntax; source-level and runtime gating required."
-"cleanup.array_with_curly","TRUE","ECLIPSE_AESTHETIC","","Opt-in aesthetics only; Real Eclipse reports array initializer simplification; nearby Sonar S1488 concerns immediate-return temporary variable, not this cleanup."
+"cleanup.array_with_curly","TRUE","ECLIPSE_AESTHETIC","","Opt-in aesthetics only; embedded JDT engine and real Eclipse report array initializer simplification, covering SonarCloud S9439 (absent from pinned SonarJava); nearby Sonar S1488 concerns immediate-return temporary variable, not this cleanup."
 "cleanup.use_autoboxing","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
 "cleanup.overridden_assignment_move_decl","TRUE","SONAR_OVERLAP","S1854","Unused assignment plus declaration movement; partial."
 "cleanup.always_use_this_for_non_static_method_access","FALSE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."

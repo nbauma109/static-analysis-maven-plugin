@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "docs/eclipse-cleanup-catalog.csv"
 QUEUE = ROOT / "docs/eclipse-pending-review-queue.csv"
 FILTER = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/EclipseDuplicateFilter.java"
-SUPPLEMENTAL = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/CheckMojo.java"
+SUPPLEMENTAL = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/EclipseDuplicateFilter.java"
 SNAPSHOT = (
     ROOT / "src/main/resources/io/github/nbauma109/staticanalysis/"
     "sonar-way-java-8.6.0.37351.rules"
