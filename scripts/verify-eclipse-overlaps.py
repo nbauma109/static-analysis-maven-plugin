@@ -26,10 +26,10 @@ EXPECTED = {
     "cleanup.remove_unused_private_methods": "S1144",
 }
 EXPECTED_CATEGORIES = {
-    "SONAR_OVERLAP": 35,
+    "SONAR_OVERLAP": 37,
     "ECLIPSE_CANDIDATE": 14,
     "ECLIPSE_AESTHETIC": 2,
-    "REVIEW": 78,
+    "REVIEW": 76,
     "STYLE_POLICY": 18,
 }
 
