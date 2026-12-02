@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Test;
@@ -92,6 +93,91 @@ class EmbeddedEclipseGradlePluginTest {
         assertTrue(output.contains(
                 "src/test/java/example/MainCheck.java:4:27 [eclipse:cleanup.array_with_curly]"), output);
         assertFalse(output.contains("Excluded.java"), output);
+        assertEquals(before, Files.readString(main, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void reportsRewriteCleanupsSelectedByTheProfile() throws IOException {
+        Path main = write("src/main/java/example/Main.java", """
+                package example;
+
+                public class Main {
+                    public static int sum(int count) {
+                        int index = 0;
+                        while (index < 10) {
+                            index++;
+                        }
+                        int result = index + count;
+                        return result;
+                    }
+
+                    public static int sign(int a, int b) {
+                        if (a > 0) {
+                            return 1;
+                        }
+                        if (b > 0) {
+                            return 1;
+                        }
+                        return 0;
+                    }
+                }
+                """);
+        write("src/test/java/example/MainCheck.java", """
+                package example;
+
+                class MainCheck {
+                    boolean named(String name) {
+                        return name.equals("main");
+                    }
+                }
+                """);
+        write("settings.gradle", "rootProject.name = 'embedded-eclipse-rewrites'\n");
+        write("eclipse-cleanups.xml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <profiles version="2">
+                    <profile kind="CleanUpProfile" name="rewrites" version="2">
+                        <setting id="cleanup.return_expression" value="true"/>
+                        <setting id="cleanup.do_while_rather_than_while" value="true"/>
+                        <setting id="cleanup.one_if_rather_than_duplicate_blocks_that_fall_through" value="true"/>
+                        <setting id="cleanup.invert_equals" value="true"/>
+                    </profile>
+                </profiles>
+                """);
+        write("build.gradle", """
+                plugins {
+                    id 'java'
+                    id 'io.github.nbauma109.static-analysis'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                java {
+                    sourceCompatibility = JavaVersion.VERSION_1_8
+                    targetCompatibility = JavaVersion.VERSION_1_8
+                }
+                staticAnalysis {
+                    profile = 'none'
+                    eclipseEnabled = true
+                    eclipseCleanupProfile = file('eclipse-cleanups.xml')
+                }
+                """);
+        String before = Files.readString(main, StandardCharsets.UTF_8);
+
+        BuildResult result = GradleRunner.create()
+                .withProjectDir(projectDirectory.toFile())
+                .withArguments("staticAnalysis", "staticAnalysisTests", "--stacktrace")
+                .withPluginClasspath()
+                .build();
+
+        String output = result.getOutput();
+        for (String expected : List.of(
+                "src/main/java/example/Main.java:6:9 [eclipse:cleanup.do_while_rather_than_while]",
+                "src/main/java/example/Main.java:9:9 [eclipse:cleanup.return_expression]",
+                "src/main/java/example/Main.java:14:9 "
+                        + "[eclipse:cleanup.one_if_rather_than_duplicate_blocks_that_fall_through]",
+                "src/test/java/example/MainCheck.java:5:16 [eclipse:cleanup.invert_equals]")) {
+            assertTrue(output.contains(expected), output);
+        }
         assertEquals(before, Files.readString(main, StandardCharsets.UTF_8));
     }
 
