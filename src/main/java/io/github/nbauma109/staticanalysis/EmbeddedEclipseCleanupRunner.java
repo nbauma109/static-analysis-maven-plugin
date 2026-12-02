@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -25,15 +26,21 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.dom.AST;
 import org.eclipse.jdt.core.dom.ASTParser;
+import org.eclipse.jdt.core.dom.ASTNode;
 import org.eclipse.jdt.core.dom.ASTVisitor;
 import org.eclipse.jdt.core.dom.ArrayCreation;
+import org.eclipse.jdt.core.dom.BodyDeclaration;
 import org.eclipse.jdt.core.dom.CompilationUnit;
 import org.eclipse.jdt.core.dom.FieldDeclaration;
 import org.eclipse.jdt.core.dom.IBinding;
+import org.eclipse.jdt.core.dom.IVariableBinding;
+import org.eclipse.jdt.core.dom.ParenthesizedExpression;
 import org.eclipse.jdt.core.dom.SimpleName;
+import org.eclipse.jdt.core.dom.WhileStatement;
 import org.eclipse.jdt.internal.corext.fix.ArrayWithCurlyFixCore.ArrayWithCurlyFinder;
 import org.eclipse.jdt.internal.corext.fix.ArrayWithCurlyFixCore.ArrayWithCurlyFixOperation;
 import org.eclipse.jdt.internal.corext.fix.CompilationUnitRewriteOperationsFixCore.CompilationUnitRewriteOperation;
+import org.eclipse.jdt.internal.corext.fix.DoWhileRatherThanWhileFixCore.DoWhileRatherThanWhileFinder;
 import org.eclipse.jdt.internal.corext.fix.LinkedProposalModelCore;
 import org.eclipse.jdt.internal.corext.fix.ReturnExpressionFixCore.ReturnExpressionFinder;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.ModifierChangeOperation;
@@ -227,6 +234,45 @@ final class EmbeddedEclipseCleanupRunner {
         return operations;
     }
 
+    private static List<CompilationUnitRewriteOperation> doWhileLoops(CompilationUnit unit) {
+        List<CompilationUnitRewriteOperation> operations = new ArrayList<>();
+        DoWhileRatherThanWhileFinder finder = new DoWhileRatherThanWhileFinder(operations);
+        unit.accept(new ASTVisitor() {
+            @Override
+            public boolean visit(WhileStatement loop) {
+                return hangsDoWhileFinder(loop) || finder.visit(loop);
+            }
+        });
+        return operations;
+    }
+
+    /**
+     * JDT Core Manipulation 1.21.0 never returns when it traces the value of a
+     * condition through code that reads a variable in parentheses, so such loops
+     * are not submitted to it. A constant condition is not traced.
+     */
+    private static boolean hangsDoWhileFinder(WhileStatement loop) {
+        if (loop.getExpression().resolveConstantExpressionValue() != null) {
+            return false;
+        }
+        ASTNode body = loop;
+        while (!(body instanceof BodyDeclaration) && body.getParent() != null) {
+            body = body.getParent();
+        }
+        AtomicBoolean parenthesizedVariable = new AtomicBoolean();
+        body.accept(new ASTVisitor() {
+            @Override
+            public boolean visit(ParenthesizedExpression parentheses) {
+                if (parentheses.getExpression() instanceof SimpleName name
+                        && name.resolveBinding() instanceof IVariableBinding) {
+                    parenthesizedVariable.set(true);
+                }
+                return true;
+            }
+        });
+        return parenthesizedVariable.get();
+    }
+
     private static void addDiagnostic(Source source, int start, int end, String cleanup,
             String message, List<EclipseCleanupRunner.Diagnostic> findings) {
         if (start < 0) {
@@ -299,7 +345,10 @@ final class EmbeddedEclipseCleanupRunner {
     private enum RewriteCleanup {
         RETURN_EXPRESSION("cleanup.return_expression",
                 "Return this expression directly instead of assigning it to a local variable first.",
-                EmbeddedEclipseCleanupRunner::returnExpressions);
+                EmbeddedEclipseCleanupRunner::returnExpressions),
+        DO_WHILE("cleanup.do_while_rather_than_while",
+                "Replace this while loop with a do-while loop, as its condition is true on entry.",
+                EmbeddedEclipseCleanupRunner::doWhileLoops);
 
         private final String id;
         private final String message;

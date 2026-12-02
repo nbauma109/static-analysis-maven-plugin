@@ -60,6 +60,67 @@ public class EmbeddedEclipseRewriteCleanupTest {
                 "18: int[] values = {1};"), findings);
     }
 
+    @Test
+    public void reportsLoopsThatAreAlwaysEntered() throws IOException {
+        List<String> findings = analyze("cleanup.do_while_rather_than_while", """
+                package example;
+
+                class Sample {
+                    void counting() {
+                        int index = 0;
+                        while (index < 10) {
+                            index++;
+                        }
+                    }
+
+                    void endless(int value) {
+                        while (true) {
+                            if (value-- < 0) {
+                                break;
+                            }
+                        }
+                    }
+
+                    void unknown(int index) {
+                        while (index < 10) {
+                            index++;
+                        }
+                    }
+
+                    void skipped() {
+                        int index = 20;
+                        while (index < 10) {
+                            index++;
+                        }
+                    }
+                }
+                """);
+
+        assertEquals(List.of("6: while (index < 10) {", "12: while (true) {"), findings);
+    }
+
+    @Test(timeout = 60_000)
+    public void completesWhenAConditionVariableIsReadInParentheses() throws IOException {
+        List<String> findings = analyze("cleanup.do_while_rather_than_while", """
+                package example;
+
+                class Sample {
+                    void copied() {
+                        int index = 0;
+                        int copy = (index) + 1;
+                        while (index < copy) {
+                            index++;
+                        }
+                        while (true) {
+                            break;
+                        }
+                    }
+                }
+                """);
+
+        assertEquals(List.of("10: while (true) {"), findings);
+    }
+
     /** Each finding is rendered as its line and the first line of the code it covers. */
     private List<String> analyze(String cleanup, String contents) throws IOException {
         Path project = folder.getRoot().toPath();
