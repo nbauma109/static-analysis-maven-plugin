@@ -1,3 +1,5 @@
+// Additional GPLv3 section 7 permission for Eclipse JDT linking:
+// See ECLIPSE-JDT-LINKING-EXCEPTION.md in the distribution.
 package io.github.nbauma109.staticanalysis;
 
 import java.io.File;
@@ -88,6 +90,12 @@ public abstract class StaticAnalysisTestsTask extends DefaultTask {
             GradleSupplementalAnalysis.report(getLogger(), findings);
             getLogger().lifecycle("Test-source Java analysis: " + findings.size() + " violation(s).");
             int total = nativeIssues.size() + findings.size();
+            if (extension.isEclipseEnabled() && extension.getEclipseExecutable() == null) {
+                EclipseCleanupRunner.Result eclipse =
+                        GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension);
+                GradleEclipseAnalysis.report(getProject(), eclipse);
+                total += eclipse.findings().size();
+            }
             if (extension.isFailOnViolation() && total > 0) {
                 throw new GradleException("Test-source analysis found " + total + " violation(s).");
             }

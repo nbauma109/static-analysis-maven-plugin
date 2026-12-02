@@ -179,7 +179,7 @@ SonarCloud analyzer. See the [rule coverage policy](docs/sonar-way-versioning-an
 | `staticAnalysis.profile` | `priority` | `priority`, `complexity`, `sonar-way`, `sonar-way-standard`, `sonar-way-beta`, `reliability`, `sonar-way-reliability` or `none` |
 | `staticAnalysis.enabledRules` | empty | Comma-separated additional rule keys |
 | `staticAnalysis.disabledRules` | empty | Comma-separated exclusions, taking precedence |
-| `staticAnalysis.eclipseEnabled` | `false` | Enable a separate Eclipse cleanup process |
+| `staticAnalysis.eclipseEnabled` | `false` | Enable Eclipse cleanup analysis, embedded unless an executable is set |
 | `staticAnalysis.eclipseExecutable` | empty | Eclipse executable or launcher wrapper |
 | `staticAnalysis.eclipseCleanupProfile` | empty | Exported Eclipse cleanup profile |
 | `staticAnalysis.eclipseDuplicatePolicy` | `prefer-sonar` | Suppress verified overlapping Sonar findings, or `none` |
@@ -280,8 +280,8 @@ directory are not automatically recognized by this path-based policy.
 ## Gradle support (experimental)
 
 A separate Gradle binary plugin is maintained in [gradle-plugin](gradle-plugin/README.md),
-using the same offline SonarJava rule catalog and Eclipse cleanup report importer as this Maven
-plugin. Its identifier is `io.github.nbauma109.static-analysis` and it provides the
+using the same offline SonarJava rule catalog, embedded JDT cleanups and external Eclipse report
+importer as this Maven plugin. Its identifier is `io.github.nbauma109.static-analysis` and it provides the
 `staticAnalysis` task, also attached to the Java `check` lifecycle. The Gradle adapter is published through Maven Central rather than the Gradle Plugin Portal; see its README for configuration and local development with Gradle 9.9.2.
 
 ## License
@@ -294,9 +294,9 @@ The descriptive name **Static Analysis Maven Plugin** refers to this independent
 
 ## Bundled Eclipse JDT cleanup analysis (experimental)
 
-Maven now includes Eclipse JDT Core and Core Manipulation dependencies. **No Eclipse IDE,
+The Maven and Gradle plugins include Eclipse JDT Core and Core Manipulation dependencies. **No Eclipse IDE,
 separate CLI installation, graphical display or `xvfb-run` is required** for the
-embedded private-field finality check. Enable it inside the normal plugin
+embedded cleanups. Enable them inside the normal plugin
 configuration:
 
 ```xml
@@ -312,11 +312,15 @@ The bundled integration is covered by a narrowly scoped [GPLv3 section 7 Eclipse
 The embedded engine runs at `process-test-classes` with the existing `check` goal.
 It calls the genuine Eclipse `VariableDeclarationFixCore` visitor to identify
 safe `final` modifiers; it does not rewrite source files or require an Eclipse
-workspace. The default embedded cleanup currently implements **only private-field
-finality**. With a supplied `eclipseCleanupProfile`, both
+workspace. Without a profile, only **private-field finality** runs. A supplied
+`eclipseCleanupProfile` selects finality (both
 `cleanup.make_variable_declarations_final` and
-`cleanup.make_private_fields_final` must be enabled. Other enabled cleanup
-options are rejected explicitly rather than silently ignored.
+`cleanup.make_private_fields_final`) and/or the opt-in
+`cleanup.array_with_curly` array initializer shorthand. Other enabled cleanup
+options are rejected explicitly rather than silently ignored. See the
+[embedded engine description](docs/eclipse-cleanup-integration.md#embedded-engine-compatibility).
+The Gradle adapter uses the same engine when no executable is configured, as
+described in its [README](gradle-plugin/README.md).
 
 The embedded backend runs on our supported Java 17 baseline. It uses
 `org.eclipse.jdt.core:3.47.0` and

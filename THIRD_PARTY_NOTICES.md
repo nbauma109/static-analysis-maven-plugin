@@ -6,7 +6,7 @@ Our own code remains GPL-3.0-only with a GPLv3 section 7 linking exception for s
 | --- | --- | --- | --- |
 | SonarLint Analysis Engine and other SonarLint Core modules | 10.13.0.79996 | GNU Lesser General Public License, version 3 | Retain notices; provide corresponding source and required replacement/relinking rights when distributing the combined executable. |
 | SonarJava | 8.6.0.37351 | GNU Lesser General Public License, version 3 | Historical LGPL-era analyzer. Preserve upstream notices and distribution rights. Later releases have different terms. |
-| Eclipse Java Development Tools Core | 3.47.0 | Eclipse Public License, version 2.0 | Runtime dependency of the embedded cleanup engine; retain upstream notices and review GPL compatibility. |
+| Eclipse Java Development Tools Core | 3.47.0 | Eclipse Public License, version 2.0 | Runtime dependency of the embedded cleanup engine in both Maven and Gradle plugins; retain upstream notices and review GPL compatibility. |
 | Eclipse Java Development Tools Core Manipulation | 1.21.0 | Eclipse Public License, version 2.0 | Provides the genuine cleanup analysis visitors. Review transitive dependencies and redistribution terms before release. |
 | refactoring-cli | Planned separate executable | GNU General Public License, version 3 | Our independent tool; its copyright notices and source distribution requirements remain applicable. |
 

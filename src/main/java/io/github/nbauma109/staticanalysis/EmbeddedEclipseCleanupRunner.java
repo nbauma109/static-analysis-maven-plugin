@@ -22,10 +22,13 @@ import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.dom.AST;
 import org.eclipse.jdt.core.dom.ASTParser;
 import org.eclipse.jdt.core.dom.ASTVisitor;
+import org.eclipse.jdt.core.dom.ArrayCreation;
 import org.eclipse.jdt.core.dom.CompilationUnit;
 import org.eclipse.jdt.core.dom.FieldDeclaration;
 import org.eclipse.jdt.core.dom.IBinding;
 import org.eclipse.jdt.core.dom.SimpleName;
+import org.eclipse.jdt.internal.corext.fix.ArrayWithCurlyFixCore.ArrayWithCurlyFinder;
+import org.eclipse.jdt.internal.corext.fix.ArrayWithCurlyFixCore.ArrayWithCurlyFixOperation;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.ModifierChangeOperation;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.VariableDeclarationFinder;
 import org.eclipse.jdt.internal.corext.fix.VariableDeclarationFixCore.WrittenNamesFinder;
@@ -35,14 +38,15 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
 /**
- * Runs the genuine JDT Core private-field cleanup without an Eclipse workspace.
- * The analysis uses the cleanup's visitor and never applies edits to sources.
+ * Runs genuine JDT cleanups without an Eclipse workspace. The analysis uses the
+ * cleanups' own visitors and never applies edits to sources.
  */
 final class EmbeddedEclipseCleanupRunner {
 
     private static final String FINAL_DECLARATIONS = "cleanup.make_variable_declarations_final";
     private static final String FINAL_PRIVATE_FIELDS = "cleanup.make_private_fields_final";
     private static final String CLEANUP = "VariableDeclarationCleanUpCore";
+    private static final String ARRAY_WITH_CURLY = "cleanup.array_with_curly";
 
     private EmbeddedEclipseCleanupRunner() {
     }
@@ -53,7 +57,8 @@ final class EmbeddedEclipseCleanupRunner {
         if (!Set.of("prefer-sonar", "none").contains(duplicatePolicy)) {
             throw new IOException("Unsupported Eclipse duplicate policy: " + duplicatePolicy);
         }
-        if (!enablePrivateFinality(profile)) {
+        Cleanups cleanups = readCleanups(profile);
+        if (!cleanups.privateFinality() && !cleanups.arrayWithCurly()) {
             return new EclipseCleanupRunner.Result(List.of(), 0);
         }
 
@@ -68,8 +73,14 @@ final class EmbeddedEclipseCleanupRunner {
             try (Stream<Path> files = Files.walk(root)) {
                 for (Path file : files.filter(path -> Files.isRegularFile(path)
                         && path.toString().endsWith(".java")).toList()) {
-                    analyzeFile(project, file, sourceLevel, encoding, sourcePaths, encodings,
-                            classpathEntries, findings);
+                    CompilationUnit unit = parse(file, sourceLevel, encoding, sourcePaths,
+                            encodings, classpathEntries);
+                    if (cleanups.privateFinality()) {
+                        findPrivateFinality(project, file, unit, findings);
+                    }
+                    if (cleanups.arrayWithCurly()) {
+                        findArraysWithCurly(project, file, unit, findings);
+                    }
                 }
             }
         }
@@ -91,9 +102,8 @@ final class EmbeddedEclipseCleanupRunner {
         return available;
     }
 
-    private static void analyzeFile(Path project, Path file, String sourceLevel, Charset encoding,
-            String[] sourceRoots, String[] rootEncodings, String[] classpath,
-            List<EclipseCleanupRunner.Diagnostic> findings) throws IOException {
+    private static CompilationUnit parse(Path file, String sourceLevel, Charset encoding,
+            String[] sourceRoots, String[] rootEncodings, String[] classpath) throws IOException {
         String contents = Files.readString(file, encoding);
         ASTParser parser = ASTParser.newParser(AST.getJLSLatest());
         parser.setKind(ASTParser.K_COMPILATION_UNIT);
@@ -102,16 +112,19 @@ final class EmbeddedEclipseCleanupRunner {
         parser.setResolveBindings(true);
         parser.setEnvironment(classpath, sourceRoots, rootEncodings, true);
         Map<String, String> compilerOptions = JavaCore.getOptions();
-        String compliance = "8".equals(sourceLevel) ? JavaCore.VERSION_1_8 : sourceLevel;
+        String compliance = sourceLevel.matches("[5-8]") ? "1." + sourceLevel : sourceLevel;
         JavaCore.setComplianceOptions(compliance, compilerOptions);
         parser.setCompilerOptions(compilerOptions);
 
-        CompilationUnit unit;
         try {
-            unit = (CompilationUnit) parser.createAST(null);
+            return (CompilationUnit) parser.createAST(null);
         } catch (RuntimeException exception) {
             throw new IOException("Unable to parse Java source with JDT: " + file, exception);
         }
+    }
+
+    private static void findPrivateFinality(Path project, Path file, CompilationUnit unit,
+            List<EclipseCleanupRunner.Diagnostic> findings) throws IOException {
         HashMap<IBinding, List<SimpleName>> writtenNames = new HashMap<>();
         try {
             unit.accept(new WrittenNamesFinder(writtenNames));
@@ -125,7 +138,9 @@ final class EmbeddedEclipseCleanupRunner {
                     declaration.accept(new VariableDeclarationFinder(
                             true, false, false, operations, writtenNames));
                     if (!operations.isEmpty()) {
-                        addDiagnostic(project, file, declaration, unit, findings);
+                        addDiagnostic(project, file, unit, declaration.getStartPosition(),
+                                declaration.getStartPosition(), CLEANUP,
+                                "Make this private field final.", findings);
                     }
                     return false;
                 }
@@ -135,22 +150,47 @@ final class EmbeddedEclipseCleanupRunner {
         }
     }
 
-    private static void addDiagnostic(Path project, Path file, FieldDeclaration declaration,
-            CompilationUnit unit, List<EclipseCleanupRunner.Diagnostic> findings) {
-        int offset = declaration.getStartPosition();
-        if (offset < 0) {
+    private static void findArraysWithCurly(Path project, Path file, CompilationUnit unit,
+            List<EclipseCleanupRunner.Diagnostic> findings) throws IOException {
+        List<ArrayWithCurlyFixOperation> operations = new ArrayList<>();
+        ArrayWithCurlyFinder finder = new ArrayWithCurlyFinder(operations);
+        try {
+            unit.accept(new ASTVisitor() {
+                @Override
+                public boolean visit(ArrayCreation creation) {
+                    // The operation does not expose its node, so the finder is
+                    // consulted one array creation at a time.
+                    int found = operations.size();
+                    boolean visitChildren = finder.visit(creation);
+                    if (operations.size() > found) {
+                        int start = creation.getStartPosition();
+                        addDiagnostic(project, file, unit, start, start + creation.getLength(),
+                                ARRAY_WITH_CURLY,
+                                "Replace this array creation with an array initializer.", findings);
+                    }
+                    return visitChildren;
+                }
+            });
+        } catch (RuntimeException exception) {
+            throw new IOException("Unable to evaluate JDT array initializer cleanup: " + file, exception);
+        }
+    }
+
+    private static void addDiagnostic(Path project, Path file, CompilationUnit unit, int start,
+            int end, String cleanup, String message,
+            List<EclipseCleanupRunner.Diagnostic> findings) {
+        if (start < 0) {
             return;
         }
         String name = project.relativize(file).toString().replace(File.separatorChar, '/');
-        int line = unit.getLineNumber(offset);
-        int column = unit.getColumnNumber(offset) + 1;
-        findings.add(new EclipseCleanupRunner.Diagnostic(name, line, column, CLEANUP,
-                "Make this private field final.", offset, offset));
+        findings.add(new EclipseCleanupRunner.Diagnostic(name, unit.getLineNumber(start),
+                unit.getColumnNumber(start) + 1, cleanup, message, start, end));
     }
 
-    private static boolean enablePrivateFinality(Path profile) throws IOException {
+    /** Without a profile, only private-field finality runs; style cleanups are opt-in. */
+    private static Cleanups readCleanups(Path profile) throws IOException {
         if (profile == null) {
-            return true;
+            return new Cleanups(true, false);
         }
         if (!Files.isRegularFile(profile)) {
             throw new IOException("Eclipse cleanup profile does not exist: " + profile);
@@ -164,6 +204,7 @@ final class EmbeddedEclipseCleanupRunner {
             NodeList settings = document.getElementsByTagName("setting");
             boolean finalDeclarations = false;
             boolean finalPrivate = false;
+            boolean arrayWithCurly = false;
             for (int index = 0; index < settings.getLength(); index++) {
                 Element element = (Element) settings.item(index);
                 String key = element.getAttribute("id");
@@ -174,15 +215,20 @@ final class EmbeddedEclipseCleanupRunner {
                     finalDeclarations = true;
                 } else if (FINAL_PRIVATE_FIELDS.equals(key)) {
                     finalPrivate = true;
+                } else if (ARRAY_WITH_CURLY.equals(key)) {
+                    arrayWithCurly = true;
                 } else {
                     throw new IOException("The embedded Eclipse engine does not support cleanup: " + key);
                 }
             }
-            return finalDeclarations && finalPrivate;
+            return new Cleanups(finalDeclarations && finalPrivate, arrayWithCurly);
         } catch (IOException exception) {
             throw exception;
         } catch (SAXException | ParserConfigurationException exception) {
             throw new IOException("Unable to read Eclipse cleanup profile: " + profile, exception);
         }
+    }
+
+    private record Cleanups(boolean privateFinality, boolean arrayWithCurly) {
     }
 }

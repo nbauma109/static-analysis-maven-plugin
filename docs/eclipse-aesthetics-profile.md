@@ -29,11 +29,15 @@ parentheses preferences together is not meaningful.
 Set `eclipseEnabled` to `true` and use
 `eclipseCleanupProfile` to point at
 `src/it/broad-complementary/eclipse-cleanups-aesthetics.xml` or a copy of the
-profile in the consuming repository. The external Eclipse CLI is still required.
+profile in the consuming repository. The complete profile requires the external
+Eclipse CLI, because the embedded engine does not implement
+`cleanup.remove_redundant_modifiers`. A profile enabling only
+`cleanup.array_with_curly` runs in the [embedded engine](eclipse-cleanup-integration.md#embedded-engine-compatibility),
+without `eclipseExecutable`.
 
 ## Gradle configuration
 
-Enable `eclipseEnabled`, configure the Eclipse executable, then use:
+Enable `eclipseEnabled`, configure the Eclipse executable for the complete profile, then use:
 
 ```groovy
 eclipseCleanupProfile = file('eclipse-cleanups-aesthetics.xml')

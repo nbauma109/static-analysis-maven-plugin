@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "docs/eclipse-cleanup-catalog.csv"
 FILTER = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/EclipseDuplicateFilter.java"
 AUDIT = ROOT / "docs/eclipse-overlap-audit.md"
-SUPPLEMENTAL = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/CheckMojo.java"
+SUPPLEMENTAL = ROOT / "src/main/java/io/github/nbauma109/staticanalysis/EclipseDuplicateFilter.java"
 
 EXPECTED = {
     "cleanup.remove_unused_imports": "S1128",

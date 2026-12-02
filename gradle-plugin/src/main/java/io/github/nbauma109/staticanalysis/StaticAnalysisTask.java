@@ -1,3 +1,5 @@
+// Additional GPLv3 section 7 permission for Eclipse JDT linking:
+// See ECLIPSE-JDT-LINKING-EXCEPTION.md in the distribution.
 package io.github.nbauma109.staticanalysis;
 
 import java.io.File;
@@ -94,6 +96,13 @@ public abstract class StaticAnalysisTask extends DefaultTask {
             List<Issue> sonar = runSonar(project, work, files);
             EclipseCleanupRunner.Result eclipse = runEclipse(project, work, sonar);
             List<SupplementalAnalyzer.Finding> supplemental = runSupplemental(project, files, sonar);
+            List<SupplementalAnalyzer.Finding> distinct = EclipseDuplicateFilter
+                    .withoutFieldFinalityDuplicates(supplemental, eclipse.findings());
+            if (distinct.size() < supplemental.size()) {
+                getLogger().lifecycle("Equivalent private-field findings provided by Eclipse: "
+                        + (supplemental.size() - distinct.size()) + ".");
+            }
+            supplemental = distinct;
             report(sonar, eclipse);
             GradleSupplementalAnalysis.report(getLogger(), supplemental);
             int violations = sonar.size() + eclipse.findings().size() + supplemental.size();
@@ -229,8 +238,11 @@ public abstract class StaticAnalysisTask extends DefaultTask {
         if (!extension.isEclipseEnabled()) {
             return new EclipseCleanupRunner.Result(List.of(), 0);
         }
-        if (extension.getEclipseExecutable() == null || extension.getEclipseCleanupProfile() == null) {
-            throw new IOException("Eclipse analysis requires an executable and cleanup profile.");
+        if (extension.getEclipseExecutable() == null) {
+            return GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension);
+        }
+        if (extension.getEclipseCleanupProfile() == null) {
+            throw new IOException("External Eclipse analysis requires eclipseCleanupProfile.");
         }
         if (extension.getEclipseTimeoutSeconds() <= 0) {
             throw new IOException("The Eclipse analysis timeout must be positive.");
@@ -257,13 +269,8 @@ public abstract class StaticAnalysisTask extends DefaultTask {
             getLogger().warn(location(issue) + " [" + issue.getRuleKey() + "] " + issue.getMessage());
         }
         getLogger().lifecycle("Sonar analysis: " + sonar.size() + " violation(s).");
-        for (EclipseCleanupRunner.Diagnostic finding : eclipse.findings()) {
-            getLogger().warn(finding.file() + ":" + finding.line() + ":" + finding.column()
-                    + " [eclipse:" + finding.cleanup() + "] " + finding.message());
-        }
         if (extension.isEclipseEnabled()) {
-            getLogger().lifecycle("Eclipse cleanup analysis: " + eclipse.findings().size() + " violation(s).");
-            getLogger().lifecycle("Duplicate Eclipse findings suppressed: " + eclipse.suppressed() + ".");
+            GradleEclipseAnalysis.report(getProject(), eclipse);
         }
     }
 
