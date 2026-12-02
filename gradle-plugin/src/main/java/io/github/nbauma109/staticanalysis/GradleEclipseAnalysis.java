@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -31,12 +32,17 @@ final class GradleEclipseAnalysis {
         SourceAnalysisScope scope = new SourceAnalysisScope(base,
                 project.getLayout().getBuildDirectory().get().getAsFile().toPath());
         List<String> sources = new ArrayList<>();
-        for (File directory : sourceSet.getJava().getSrcDirs()) {
+        for (File directory : sourceSet.getAllJava().getSrcDirs()) {
             sources.add(directory.toPath().toAbsolutePath().normalize().toString());
         }
         List<String> roots = scope.sourceRoots(sources);
         if (roots.isEmpty()) {
             return new EclipseCleanupRunner.Result(List.of(), 0);
+        }
+        // The source set's include and exclude patterns apply to its files, not its directories.
+        Set<Path> selected = new HashSet<>();
+        for (File file : sourceSet.getAllJava().getFiles()) {
+            selected.add(file.toPath().toAbsolutePath().normalize());
         }
         Set<String> classpath = new LinkedHashSet<>();
         addExisting(classpath, sourceSet.getOutput().getClassesDirs().getFiles());
@@ -48,7 +54,8 @@ final class GradleEclipseAnalysis {
                 .orElse(StandardCharsets.UTF_8);
         File profile = extension.getEclipseCleanupProfile();
         project.getLogger().lifecycle("Running embedded Eclipse JDT cleanup analysis without an IDE.");
-        return scope.retainFindings(EmbeddedEclipseCleanupRunner.run(base, roots,
+        return scope.retainFindings(EmbeddedEclipseCleanupRunner.run(base,
+                new EmbeddedEclipseCleanupRunner.Sources(roots, selected::contains),
                 List.copyOf(classpath), GradleSourceVersion.release(project, sourceSet), encoding,
                 profile == null ? null : profile.toPath(), extension.getEclipseDuplicatePolicy()));
     }

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -54,6 +55,14 @@ final class EmbeddedEclipseCleanupRunner {
     static EclipseCleanupRunner.Result run(Path project, List<String> roots,
             List<String> classpath, String sourceLevel, Charset encoding, Path profile,
             String duplicatePolicy) throws IOException {
+        return run(project, new Sources(roots, file -> true), classpath, sourceLevel, encoding,
+                profile, duplicatePolicy);
+    }
+
+    /** Only the selected files are analyzed; the whole roots still resolve bindings. */
+    static EclipseCleanupRunner.Result run(Path project, Sources sources,
+            List<String> classpath, String sourceLevel, Charset encoding, Path profile,
+            String duplicatePolicy) throws IOException {
         if (!Set.of("prefer-sonar", "none").contains(duplicatePolicy)) {
             throw new IOException("Unsupported Eclipse duplicate policy: " + duplicatePolicy);
         }
@@ -62,7 +71,7 @@ final class EmbeddedEclipseCleanupRunner {
             return new EclipseCleanupRunner.Result(List.of(), 0);
         }
 
-        List<Path> sourceDirectories = existingSourceRoots(project, roots);
+        List<Path> sourceDirectories = existingSourceRoots(project, sources.roots());
         List<EclipseCleanupRunner.Diagnostic> findings = new ArrayList<>();
         String[] sourcePaths = sourceDirectories.stream().map(Path::toString).toArray(String[]::new);
         String[] encodings = new String[sourcePaths.length];
@@ -72,7 +81,8 @@ final class EmbeddedEclipseCleanupRunner {
         for (Path root : sourceDirectories) {
             try (Stream<Path> files = Files.walk(root)) {
                 for (Path file : files.filter(path -> Files.isRegularFile(path)
-                        && path.toString().endsWith(".java")).toList()) {
+                        && path.toString().endsWith(".java") && sources.selected().test(path))
+                        .toList()) {
                     CompilationUnit unit = parse(file, sourceLevel, encoding, sourcePaths,
                             encodings, classpathEntries);
                     Source source = new Source(project, file, unit);
@@ -229,6 +239,9 @@ final class EmbeddedEclipseCleanupRunner {
         } catch (SAXException | ParserConfigurationException exception) {
             throw new IOException("Unable to read Eclipse cleanup profile: " + profile, exception);
         }
+    }
+
+    record Sources(List<String> roots, Predicate<Path> selected) {
     }
 
     private record Source(Path project, Path file, CompilationUnit unit) {

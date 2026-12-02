@@ -1,6 +1,7 @@
 package io.github.nbauma109.staticanalysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -36,6 +37,13 @@ class EmbeddedEclipseGradlePluginTest {
                     String[][] expected = new String[][] {Main.names()};
                 }
                 """);
+        write("src/main/java/example/Excluded.java", """
+                package example;
+
+                class Excluded {
+                    int[] values = new int[] {1};
+                }
+                """);
         write("settings.gradle", "rootProject.name = 'embedded-eclipse-fixture'\n");
         write("eclipse-cleanups.xml", """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -57,6 +65,13 @@ class EmbeddedEclipseGradlePluginTest {
                     sourceCompatibility = JavaVersion.VERSION_1_8
                     targetCompatibility = JavaVersion.VERSION_1_8
                 }
+                sourceSets {
+                    main {
+                        java {
+                            exclude '**/Excluded.java'
+                        }
+                    }
+                }
                 staticAnalysis {
                     profile = 'none'
                     eclipseEnabled = true
@@ -76,6 +91,7 @@ class EmbeddedEclipseGradlePluginTest {
                 output);
         assertTrue(output.contains(
                 "src/test/java/example/MainCheck.java:4:27 [eclipse:cleanup.array_with_curly]"), output);
+        assertFalse(output.contains("Excluded.java"), output);
         assertEquals(before, Files.readString(main, StandardCharsets.UTF_8));
     }
 
