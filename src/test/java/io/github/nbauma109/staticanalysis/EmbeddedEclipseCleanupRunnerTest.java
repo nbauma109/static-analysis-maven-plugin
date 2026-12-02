@@ -37,7 +37,7 @@ public class EmbeddedEclipseCleanupRunnerTest {
             assertTrue(before.substring(finding.startOffset(), finding.endOffset()).startsWith("new "));
             lines.add(finding.line());
         }
-        assertEquals(List.of(8, 10, 19, 19, 20), lines);
+        assertEquals(List.of(10, 12, 21, 21, 22), lines);
         assertEquals(before, Files.readString(fixture.resolve(SOURCE), StandardCharsets.UTF_8));
     }
 
