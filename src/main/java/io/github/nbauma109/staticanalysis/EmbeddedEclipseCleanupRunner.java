@@ -102,8 +102,8 @@ final class EmbeddedEclipseCleanupRunner {
                         && path.toString().endsWith(".java") && sources.selected().test(path))
                         .toList()) {
                     String contents = Files.readString(file, encoding);
-                    CompilationUnit unit = parse(file, contents, sourceLevel, encoding,
-                            sourcePaths, encodings, classpathEntries);
+                    CompilationUnit unit = parse(file, contents, sourceLevel, sourcePaths,
+                            encodings, classpathEntries);
                     Source source = new Source(project, file, contents, unit);
                     if (cleanups.privateFinality()) {
                         findPrivateFinality(source, findings);
@@ -136,8 +136,7 @@ final class EmbeddedEclipseCleanupRunner {
     }
 
     private static CompilationUnit parse(Path file, String contents, String sourceLevel,
-            Charset encoding, String[] sourceRoots, String[] rootEncodings, String[] classpath)
-            throws IOException {
+            String[] sourceRoots, String[] rootEncodings, String[] classpath) throws IOException {
         ASTParser parser = ASTParser.newParser(AST.getJLSLatest());
         parser.setKind(ASTParser.K_COMPILATION_UNIT);
         parser.setSource(contents.toCharArray());
