@@ -163,6 +163,48 @@ public class EmbeddedEclipseRewriteCleanupTest {
         assertEquals(List.of("7: if (a > 0) {"), findings);
     }
 
+    @Test
+    public void reportsComparisonsThatCanBeCalledOnTheNonNullOperand() throws IOException {
+        List<String> findings = analyze("cleanup.invert_equals", """
+                package example;
+
+                class Sample {
+                    private static final String NAME = "name";
+
+                    enum Kind {
+                        FIRST
+                    }
+
+                    boolean literal(String value) {
+                        return value.equals("a");
+                    }
+
+                    boolean constant(String value) {
+                        return value.equalsIgnoreCase(NAME);
+                    }
+
+                    boolean enumeration(Object value) {
+                        return value.equals(Kind.FIRST);
+                    }
+
+                    boolean self(Object value) {
+                        return value.equals(this);
+                    }
+
+                    boolean alreadyInverted(String value) {
+                        return "a".equals(value);
+                    }
+
+                    boolean unknown(String left, String right) {
+                        return left.equals(right);
+                    }
+                }
+                """);
+
+        assertEquals(List.of("11: value.equals(\"a\"", "15: value.equalsIgnoreCase(NAME",
+                "19: value.equals(Kind.FIRST", "23: value.equals(this"), findings);
+    }
+
     /** Each finding is rendered as its line and the first line of the code it covers. */
     private List<String> analyze(String cleanup, String contents) throws IOException {
         Path project = folder.getRoot().toPath();
