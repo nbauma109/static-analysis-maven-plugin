@@ -1,0 +1,85 @@
+package io.github.nbauma109.staticanalysis;
+
+import static org.junit.Assert.assertEquals;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+public class EmbeddedEclipseRewriteCleanupTest {
+
+    private static final String SOURCE = "src/main/java/example/Sample.java";
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void reportsLocalVariablesThatAreImmediatelyReturned() throws IOException {
+        List<String> findings = analyze("cleanup.return_expression", """
+                package example;
+
+                class Sample {
+                    private int field;
+
+                    int declared(int value) {
+                        int result = value + 1;
+                        return result;
+                    }
+
+                    String assigned(String value) {
+                        String text = null;
+                        text = value.trim();
+                        return text;
+                    }
+
+                    int[] array() {
+                        int[] values = {1};
+                        return values;
+                    }
+
+                    int stored(int value) {
+                        field = value;
+                        return field;
+                    }
+
+                    int used(int value) {
+                        int result = value;
+                        result++;
+                        return result;
+                    }
+                }
+                """);
+
+        assertEquals(List.of("7: int result = value + 1;", "13: text = value.trim();",
+                "18: int[] values = {1};"), findings);
+    }
+
+    /** Each finding is rendered as its line and the first line of the code it covers. */
+    private List<String> analyze(String cleanup, String contents) throws IOException {
+        Path project = folder.getRoot().toPath();
+        Path file = project.resolve(SOURCE);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, contents, StandardCharsets.UTF_8);
+        Path profile = project.resolve("cleanups.xml");
+        Files.writeString(profile, "<profiles><profile><setting id=\"" + cleanup
+                + "\" value=\"true\"/></profile></profiles>", StandardCharsets.UTF_8);
+
+        List<String> rendered = new ArrayList<>();
+        for (EclipseCleanupRunner.Diagnostic finding : EmbeddedEclipseCleanupRunner.run(project,
+                List.of("src/main/java"), List.of(), "8", StandardCharsets.UTF_8, profile,
+                "prefer-sonar").findings()) {
+            assertEquals(SOURCE, finding.file());
+            assertEquals(cleanup, finding.cleanup());
+            String covered = contents.substring(finding.startOffset(), finding.endOffset());
+            rendered.add(finding.line() + ": " + covered.lines().findFirst().orElse(""));
+        }
+        assertEquals(contents, Files.readString(file, StandardCharsets.UTF_8));
+        return rendered;
+    }
+}
