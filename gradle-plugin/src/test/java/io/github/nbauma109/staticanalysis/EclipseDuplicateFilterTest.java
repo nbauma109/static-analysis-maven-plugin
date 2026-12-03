@@ -269,6 +269,42 @@ class EclipseDuplicateFilterTest {
     }
 
     @Test
+    void suppressesOnlyTheDeclarationWhoseValueIsImmediatelyReturned() throws IOException {
+        String source = """
+                package example;
+                final class Returned {
+                    Runnable value() {
+                        int result = compute();
+                        return result;
+                    }
+                    Runnable lambda() {
+                        Runnable action;
+                        action = () -> { int nested = compute(); log(nested); };
+                        return action;
+                    }
+                }
+                """;
+        writeSource(source);
+        Issue declared = sonarIssue("java:S1488", "compute()", source);
+        Issue nested = sonarIssue("java:S1488", "compute()", source, source.indexOf("lambda()"));
+        EclipseCleanupRunner.Diagnostic declaration = finding("cleanup.return_expression",
+                "int result = compute();\n        return result;", source);
+        EclipseCleanupRunner.Diagnostic assignment = finding("cleanup.return_expression",
+                "action = () -> { int nested = compute(); log(nested); };\n        return action;",
+                source);
+        assertTrue(EclipseDuplicateFilter.isDuplicate(declaration, List.of(declared), project));
+        assertFalse(EclipseDuplicateFilter.isDuplicate(assignment, List.of(nested), project));
+        assertFalse(EclipseDuplicateFilter.isDuplicate(declaration, List.of(nested), project));
+        assertFalse(EclipseDuplicateFilter.isDuplicate(declaration, List.of(), project));
+        assertFalse(EclipseDuplicateFilter.isDuplicate(
+                finding("cleanup.return_expression", "return result;", source),
+                List.of(declared), project));
+        assertFalse(EclipseDuplicateFilter.isDuplicate(
+                finding("cleanup.return_expression", "int result = ", source),
+                List.of(declared), project));
+    }
+
+    @Test
     void preservesComplementaryCleanupsEvenWhenSonarReportsTheSameText() throws IOException {
         writeSource(SOURCE);
         Issue sonar = sonarIssue("java:S1128", "java.util.List", SOURCE);

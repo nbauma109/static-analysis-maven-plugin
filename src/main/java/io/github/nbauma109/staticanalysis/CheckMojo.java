@@ -193,7 +193,8 @@ public final class CheckMojo extends AbstractMojo {
                         Optional.ofNullable(eclipseCleanupProfile).map(File::toPath).orElse(null),
                         eclipseDuplicatePolicy);
                 getLog().info("Running embedded Eclipse JDT cleanup analysis without an IDE.");
-                return scope.retainFindings(result);
+                return EclipseDuplicateFilter.apply(scope.retainFindings(result),
+                        eclipseDuplicatePolicy, sonarIssues, baseDirectory, sourceEncoding);
             } catch (IOException | DependencyResolutionRequiredException | RuntimeException exception) {
                 throw new MojoExecutionException("Embedded Eclipse cleanup analysis failed: "
                         + exception.getMessage(), exception);

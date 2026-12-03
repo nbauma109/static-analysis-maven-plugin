@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<profiles version="2">
+    <profile kind="CleanUpProfile" name="embedded-return-expression" version="2">
+        <setting id="cleanup.return_expression" value="true"/>
+    </profile>
+</profiles>

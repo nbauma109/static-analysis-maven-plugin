@@ -97,7 +97,7 @@
 "cleanup.ternary_operator","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
 "cleanup.replace_deprecated_calls","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
 "cleanup.merge_conditional_blocks","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
-"cleanup.return_expression","TRUE","SONAR_OVERLAP","S1488","Opt-in in the embedded JDT engine; partial overlap with S1488, which Eclipse extends to assignments and annotated declarations. No verified duplicate mapping yet."
+"cleanup.return_expression","TRUE","SONAR_OVERLAP","S1488","Partial overlap with S1488: an embedded finding is suppressed only when the S1488 range is the initializer of the returned declaration (Maven and Gradle integration, disabled-rule and no-dedup controls). Assignments and annotated declarations stay Eclipse-only."
 "cleanup.system_property","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
 "cleanup.unlooped_while","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."
 "cleanup.convert_to_enhanced_for_loop","TRUE","REVIEW","","No confirmed comparison yet; do not enable as Eclipse-only."

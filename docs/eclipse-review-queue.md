@@ -1,15 +1,15 @@
 # Eclipse review queue — pending validation, not automatic enablement
 
 The [machine-checkable queue](eclipse-pending-review-queue.csv) tracks all
-**100 unresolved Eclipse options**, without implying that they have been tested
+**99 unresolved Eclipse options**, without implying that they have been tested
 or are safe to enable. It is generated from our pinned 147-option catalog and
-twelve pinned-engine duplicate mappings and one verified supplemental rule overlap.
+thirteen pinned-engine duplicate mappings and one verified supplemental rule overlap.
 
 | Backlog | Count | Current policy |
 | --- | ---: | --- |
-| Potential overlaps without exact-once verification | 24 | Do not add a duplicate mapping yet |
+| Potential overlaps without exact-once verification | 23 | Do not add a duplicate mapping yet |
 | Unclassified Eclipse options | 76 | Do not enable as recommended warnings yet |
-| **Total needing evidence** | **100** | Preserve current profiles |
+| **Total needing evidence** | **99** | Preserve current profiles |
 
 ## Review sequencing
 
@@ -17,7 +17,7 @@ twelve pinned-engine duplicate mappings and one verified supplemental rule overl
 | --- | ---: | --- |
 | P1 | 14 | Highest-value correctness, lifecycle or substantive replacement candidates |
 | P2 | 34 | Useful modernization, performance or maintainability candidates |
-| P3 | 25 | Needs scope research or is lower impact |
+| P3 | 24 | Needs scope research or is lower impact |
 | P4 | 27 | Aesthetics, parent toggles and convention-sensitive overlaps |
 
 The queue contains **24**
@@ -38,7 +38,7 @@ observations do not establish equivalence to Sonar rules,
 or validates that a warning is safe for the recommended profile.
 
 The pinned Sonar Way snapshot lists candidate rules for
-**17** of the unresolved entries
+**16** of the unresolved entries
 (all are potential overlaps), but being listed does **not** guarantee a rule
 is executable or active in the selected local profile. 8
 unresolved options have candidate rule identifiers absent from the pinned

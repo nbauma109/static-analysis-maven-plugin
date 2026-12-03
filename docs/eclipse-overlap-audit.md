@@ -21,14 +21,15 @@ was corrected: `cleanup.boolean_literal` converts `Boolean.TRUE` and
 | Style policy | 18 | Preferences disabled unless selected explicitly |
 | **Total** | **147** | |
 
-**12 exact mappings** have passed full real Sonar plus Eclipse deduplication
+**13 exact mappings** have passed full real Sonar plus Eclipse deduplication
 regression in both Maven and Gradle: `S1128` (unused imports), `S1905`
 (redundant casts), `S1481` (unused local variables), `S1161` (missing
 `@Override`), `S2093` (try-with-resources), `S2129` (unnecessary
 `String` construction), `S2293` (redundant generic type arguments),
 `S3878` (unnecessary array creation), `S3626` (redundant returns), and
 `S2694` (non-static nested classes, only when explicitly enabled),
-`S1068` (unused private fields), and `S1144` (unused private methods).
+`S1068` (unused private fields), `S1144` (unused private methods) and
+`S1488` (immediately returned variables, verified with the embedded engine).
 Each is suppressed only when a matching active Sonar finding overlaps the
 original source edit. Integration includes disabling deduplication and
 removing corresponding Sonar rules to verify the negative controls.
@@ -38,7 +39,7 @@ A **separate supplemental-rule overlap** is now verified for
 `cleanup.make_private_fields_final` enabled, real Eclipse 2026-09
 reported the exact eight private-field finality findings in the pinned
 `transformer-api` revision, including constructor initialization, with
-no extra findings. This does not change the 12 pinned SonarJava mappings
+no extra findings. This does not change the 13 pinned SonarJava mappings
 above. The Eclipse cleanup currently identifies its diagnostics as
 `VariableDeclarationCleanUpCore`. The Maven goal prefers those matching
 Eclipse findings over duplicate supplemental `S9438` messages; without
@@ -101,24 +102,26 @@ not necessarily to the complete SonarJava rule inventory.
 
 ## Embedded cleanup candidates
 
-`cleanup.return_expression` resembles `S1488`, active in pinned Sonar Way, and
-`cleanup.invert_equals` resembles `S1132`, which it does not activate. Both
-overlaps are partial and neither is suppressed: with `S1488` active, a
-declaration that is immediately returned is reported by both engines. See the
+`cleanup.return_expression` partly overlaps `S1488`, active in pinned Sonar
+Way. A finding is suppressed only when the `S1488` range is the initializer of
+the declaration that starts the edit, so assignments, annotated declarations and
+findings nested in a lambda remain. This was verified with the embedded engine,
+not with the external Eclipse CLI. `cleanup.invert_equals` resembles `S1132`,
+which pinned Sonar Way does not activate, and is not suppressed. See the
 [Procyon comparison](eclipse-cleanup-integration.md#embedded-rewrite-cleanups).
 
 ## Prioritized validation queue
 
 All unresolved candidates have now been assigned a **review priority and test
 type**, without enabling or suppressing anything. The
-[100-option review queue](eclipse-pending-review-queue.csv) and
+[99-option review queue](eclipse-pending-review-queue.csv) and
 [validation guide](eclipse-review-queue.md) are enforced by the integration
 suite. Priority is a screening decision, not a statement that a cleanup
 is safe or a Sonar duplicate.
 
 ## What remains
 
-**24 candidate overlap classifications** lack a fully verified
+**23 candidate overlap classifications** lack a fully verified
 combined-engine deduplication mapping. An additional **76 options**
 remain under review. These are review work items, not confirmed duplicates.
 
