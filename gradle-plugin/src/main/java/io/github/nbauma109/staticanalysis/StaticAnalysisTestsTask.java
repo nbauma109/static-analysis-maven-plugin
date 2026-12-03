@@ -92,7 +92,7 @@ public abstract class StaticAnalysisTestsTask extends DefaultTask {
             int total = nativeIssues.size() + findings.size();
             if (extension.isEclipseEnabled() && extension.getEclipseExecutable() == null) {
                 EclipseCleanupRunner.Result eclipse =
-                        GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension);
+                        GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension, nativeIssues);
                 GradleEclipseAnalysis.report(getProject(), eclipse);
                 total += eclipse.findings().size();
             }

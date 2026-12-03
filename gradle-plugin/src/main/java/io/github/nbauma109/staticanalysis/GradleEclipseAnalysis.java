@@ -17,6 +17,7 @@ import java.util.Set;
 import org.gradle.api.Project;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.compile.JavaCompile;
+import org.sonarsource.sonarlint.core.analysis.api.Issue;
 
 /**
  * Applies the bundled JDT cleanup engine to a Gradle source set.
@@ -27,7 +28,7 @@ final class GradleEclipseAnalysis {
     }
 
     static EclipseCleanupRunner.Result embedded(Project project, SourceSet sourceSet,
-            StaticAnalysisExtension extension) throws IOException {
+            StaticAnalysisExtension extension, List<Issue> sonarIssues) throws IOException {
         Path base = project.getProjectDir().toPath().toAbsolutePath().normalize();
         SourceAnalysisScope scope = new SourceAnalysisScope(base,
                 project.getLayout().getBuildDirectory().get().getAsFile().toPath());
@@ -54,10 +55,12 @@ final class GradleEclipseAnalysis {
                 .orElse(StandardCharsets.UTF_8);
         File profile = extension.getEclipseCleanupProfile();
         project.getLogger().lifecycle("Running embedded Eclipse JDT cleanup analysis without an IDE.");
-        return scope.retainFindings(EmbeddedEclipseCleanupRunner.run(base,
+        EclipseCleanupRunner.Result result = scope.retainFindings(EmbeddedEclipseCleanupRunner.run(base,
                 new EmbeddedEclipseCleanupRunner.Sources(roots, selected::contains),
                 List.copyOf(classpath), GradleSourceVersion.release(project, sourceSet), encoding,
                 profile == null ? null : profile.toPath(), extension.getEclipseDuplicatePolicy()));
+        return EclipseDuplicateFilter.apply(result, extension.getEclipseDuplicatePolicy(),
+                sonarIssues, base, encoding);
     }
 
     static void report(Project project, EclipseCleanupRunner.Result result) {

@@ -239,7 +239,7 @@ public abstract class StaticAnalysisTask extends DefaultTask {
             return new EclipseCleanupRunner.Result(List.of(), 0);
         }
         if (extension.getEclipseExecutable() == null) {
-            return GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension);
+            return GradleEclipseAnalysis.embedded(getProject(), sourceSet, extension, sonar);
         }
         if (extension.getEclipseCleanupProfile() == null) {
             throw new IOException("External Eclipse analysis requires eclipseCleanupProfile.");

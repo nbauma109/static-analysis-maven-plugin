@@ -67,23 +67,16 @@ final class EclipseCleanupRunner {
         if (!Files.isRegularFile(report)) {
             throw new IOException("The Eclipse cleanup executable did not produce a diagnostic report.");
         }
-        List<Diagnostic> findings = readReport(report, baseDirectory, sourceRoots);
-        List<Diagnostic> retained = new ArrayList<>();
-        int suppressed = 0;
-        for (Diagnostic finding : findings) {
-            if ("prefer-sonar".equals(duplicatePolicy)
-                    && EclipseDuplicateFilter.isDuplicate(finding, sonarIssues, baseDirectory)) {
-                suppressed++;
-            } else {
-                retained.add(finding);
-            }
-        }
+        Result result = EclipseDuplicateFilter.apply(
+                new Result(readReport(report, baseDirectory, sourceRoots), 0), duplicatePolicy,
+                sonarIssues, baseDirectory, StandardCharsets.UTF_8);
+        List<Diagnostic> retained = new ArrayList<>(result.findings());
         retained.sort(Comparator.comparing(Diagnostic::file)
                 .thenComparingInt(Diagnostic::line)
                 .thenComparingInt(Diagnostic::column)
                 .thenComparing(Diagnostic::cleanup)
                 .thenComparing(Diagnostic::message));
-        return new Result(List.copyOf(retained), suppressed);
+        return new Result(List.copyOf(retained), result.suppressed());
     }
 
     private static void validateConfiguration(Path executable, Path profile, String duplicatePolicy)

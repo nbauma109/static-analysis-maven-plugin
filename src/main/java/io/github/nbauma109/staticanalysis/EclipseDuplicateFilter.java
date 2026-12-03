@@ -1,6 +1,7 @@
 package io.github.nbauma109.staticanalysis;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,19 +33,44 @@ final class EclipseDuplicateFilter {
             Map.entry("cleanup.useless_return", "java:S3626"),
             Map.entry("cleanup.static_inner_class", "java:S2694"),
             Map.entry("cleanup.remove_unused_private_fields", "java:S1068"),
-            Map.entry("cleanup.remove_unused_private_methods", "java:S1144"));
+            Map.entry("cleanup.remove_unused_private_methods", "java:S1144"),
+            Map.entry("cleanup.return_expression", "java:S1488"));
 
     private EclipseDuplicateFilter() {
     }
 
+    /** Counts and removes duplicated findings when the policy prefers Sonar. */
+    static EclipseCleanupRunner.Result apply(EclipseCleanupRunner.Result result,
+            String duplicatePolicy, List<Issue> sonarIssues, Path project, Charset encoding)
+            throws IOException {
+        if (!"prefer-sonar".equals(duplicatePolicy)) {
+            return result;
+        }
+        List<EclipseCleanupRunner.Diagnostic> retained = new ArrayList<>();
+        int suppressed = result.suppressed();
+        for (EclipseCleanupRunner.Diagnostic finding : result.findings()) {
+            if (isDuplicate(finding, sonarIssues, project, encoding)) {
+                suppressed++;
+            } else {
+                retained.add(finding);
+            }
+        }
+        return new EclipseCleanupRunner.Result(List.copyOf(retained), suppressed);
+    }
+
     static boolean isDuplicate(EclipseCleanupRunner.Diagnostic finding, List<Issue> sonarIssues,
             Path project) throws IOException {
+        return isDuplicate(finding, sonarIssues, project, StandardCharsets.UTF_8);
+    }
+
+    private static boolean isDuplicate(EclipseCleanupRunner.Diagnostic finding,
+            List<Issue> sonarIssues, Path project, Charset encoding) throws IOException {
         String ruleKey = EQUIVALENTS.get(finding.cleanup());
         if (ruleKey == null || finding.endOffset() < finding.startOffset()) {
             return false;
         }
         Path sourceFile = project.resolve(finding.file());
-        String source = Files.readString(sourceFile, StandardCharsets.UTF_8);
+        String source = Files.readString(sourceFile, encoding);
         if (finding.endOffset() > source.length()) {
             return false;
         }
@@ -96,10 +122,27 @@ final class EclipseDuplicateFilter {
         if ("java:S2694".equals(expectedRule)) {
             return matchesStaticNestedClassInsertion(finding, source, start, end);
         }
+        if ("java:S1488".equals(expectedRule)) {
+            return matchesReturnedInitializer(finding, source, start, end);
+        }
         return finding.endOffset() > finding.startOffset()
                 && finding.startOffset() < end && finding.endOffset() > start;
     }
 
+
+    /**
+     * The reported expression must initialize the declaration that starts the
+     * edit. An edit can also enclose a finding nested in a lambda or class body,
+     * and Eclipse additionally reports assignments, which this rule ignores.
+     */
+    private static boolean matchesReturnedInitializer(EclipseCleanupRunner.Diagnostic finding,
+            String source, int sonarStart, int sonarEnd) {
+        if (finding.startOffset() > sonarStart || finding.endOffset() < sonarEnd) {
+            return false;
+        }
+        String head = source.substring(finding.startOffset(), sonarStart).stripTrailing();
+        return head.endsWith("=") && head.chars().noneMatch(character -> ";{}".indexOf(character) >= 0);
+    }
 
     private static boolean matchesStaticNestedClassInsertion(
             EclipseCleanupRunner.Diagnostic finding, String source, int sonarStart, int sonarEnd) {

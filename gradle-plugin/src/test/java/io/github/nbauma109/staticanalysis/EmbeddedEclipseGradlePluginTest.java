@@ -181,6 +181,79 @@ class EmbeddedEclipseGradlePluginTest {
         assertEquals(before, Files.readString(main, StandardCharsets.UTF_8));
     }
 
+    @Test
+    void reportsAnImmediatelyReturnedVariableOnceWhenSonarAlsoReportsIt() throws IOException {
+        write("src/main/java/example/Main.java", """
+                package example;
+
+                public class Main {
+                    public static int declared(int value) {
+                        int result = value + 1;
+                        return result;
+                    }
+
+                    public static String assigned(String value) {
+                        String text = "";
+                        text = value.trim();
+                        return text;
+                    }
+                }
+                """);
+        write("settings.gradle", "rootProject.name = 'embedded-eclipse-returns'\n");
+        write("eclipse-cleanups.xml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <profiles version="2">
+                    <profile kind="CleanUpProfile" name="returns" version="2">
+                        <setting id="cleanup.return_expression" value="true"/>
+                    </profile>
+                </profiles>
+                """);
+        String build = """
+                plugins {
+                    id 'java'
+                    id 'io.github.nbauma109.static-analysis'
+                }
+                repositories {
+                    mavenCentral()
+                }
+                staticAnalysis {
+                    profile = 'none'
+                    enabledRules = '%s'
+                    eclipseEnabled = true
+                    eclipseDuplicatePolicy = '%s'
+                    eclipseCleanupProfile = file('eclipse-cleanups.xml')
+                }
+                """;
+        String declared = "src/main/java/example/Main.java:5:9 [eclipse:cleanup.return_expression]";
+        String assigned = "src/main/java/example/Main.java:11:9 [eclipse:cleanup.return_expression]";
+
+        String preferred = analyzeReturns(build.formatted("java:S1488", "prefer-sonar"));
+        assertTrue(preferred.contains("[java:S1488]"), preferred);
+        assertFalse(preferred.contains(declared), preferred);
+        assertTrue(preferred.contains(assigned), preferred);
+        assertTrue(preferred.contains("Duplicate Eclipse findings suppressed: 1."), preferred);
+
+        String both = analyzeReturns(build.formatted("java:S1488", "none"));
+        assertTrue(both.contains("[java:S1488]"), both);
+        assertTrue(both.contains(declared), both);
+        assertTrue(both.contains("Duplicate Eclipse findings suppressed: 0."), both);
+
+        String eclipseOnly = analyzeReturns(build.formatted("", "prefer-sonar"));
+        assertFalse(eclipseOnly.contains("[java:S1488]"), eclipseOnly);
+        assertTrue(eclipseOnly.contains(declared), eclipseOnly);
+        assertTrue(eclipseOnly.contains("Duplicate Eclipse findings suppressed: 0."), eclipseOnly);
+    }
+
+    private String analyzeReturns(String build) throws IOException {
+        write("build.gradle", build);
+        return GradleRunner.create()
+                .withProjectDir(projectDirectory.toFile())
+                .withArguments("staticAnalysis", "--stacktrace")
+                .withPluginClasspath()
+                .build()
+                .getOutput();
+    }
+
     private Path write(String name, String contents) throws IOException {
         Path file = projectDirectory.resolve(name);
         Files.createDirectories(file.getParent());

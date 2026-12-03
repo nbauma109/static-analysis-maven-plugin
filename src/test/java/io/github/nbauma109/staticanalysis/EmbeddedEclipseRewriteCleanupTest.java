@@ -3,14 +3,19 @@ package io.github.nbauma109.staticanalysis;
 import static org.junit.Assert.assertEquals;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.sonarsource.sonarlint.core.analysis.api.Issue;
+import org.sonarsource.sonarlint.core.commons.api.TextRange;
 
 public class EmbeddedEclipseRewriteCleanupTest {
 
@@ -205,15 +210,74 @@ public class EmbeddedEclipseRewriteCleanupTest {
                 "19: value.equals(Kind.FIRST", "23: value.equals(this"), findings);
     }
 
+    @Test
+    public void leavesToSonarOnlyTheReturnedDeclarationItReports() throws IOException {
+        String contents = """
+                package example;
+
+                class Sample {
+                    // ACCENTS
+                    int declared(int value) {
+                        int result = value + 1;
+                        return result;
+                    }
+
+                    java.util.function.IntSupplier assigned() {
+                        java.util.function.IntSupplier supplier;
+                        supplier = () -> {
+                            int nested = 2;
+                            return nested;
+                        };
+                        return supplier;
+                    }
+                }
+                """.replace("ACCENTS", "caf\u00e9 pr\u00e9c\u00e8de les offsets");
+        Charset charset = StandardCharsets.ISO_8859_1;
+        Path project = folder.getRoot().toPath();
+        Path file = project.resolve(SOURCE);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, contents, charset);
+        Path profile = writeProfile("cleanup.return_expression");
+        EclipseCleanupRunner.Result found = EmbeddedEclipseCleanupRunner.run(project,
+                List.of("src/main/java"), List.of(), "8", charset, profile, "prefer-sonar");
+        List<Issue> sonar = List.of(returnedVariable(project, file, 6, "value + 1", contents),
+                returnedVariable(project, file, 13, "2;", contents));
+
+        EclipseCleanupRunner.Result retained = EclipseDuplicateFilter.apply(found,
+                "prefer-sonar", sonar, project, charset);
+
+        assertEquals(2, found.findings().size());
+        assertEquals(1, retained.suppressed());
+        assertEquals(List.of(12), retained.findings().stream()
+                .map(EclipseCleanupRunner.Diagnostic::line).toList());
+        assertEquals(found, EclipseDuplicateFilter.apply(found, "none", sonar, project, charset));
+    }
+
+    private Issue returnedVariable(Path project, Path file, int line, String expression,
+            String contents) {
+        String text = contents.lines().toList().get(line - 1);
+        int column = text.indexOf(expression);
+        int length = expression.endsWith(";") ? expression.length() - 1 : expression.length();
+        return new Issue("java:S1488", "Immediately return this expression", Map.of(),
+                new TextRange(line, column, line, column + length),
+                new JavaSourceFile(project, file, StandardCharsets.ISO_8859_1), List.of(),
+                List.of(), Optional.empty());
+    }
+
+    private Path writeProfile(String cleanup) throws IOException {
+        Path profile = folder.getRoot().toPath().resolve("cleanups.xml");
+        Files.writeString(profile, "<profiles><profile><setting id=\"" + cleanup
+                + "\" value=\"true\"/></profile></profiles>", StandardCharsets.UTF_8);
+        return profile;
+    }
+
     /** Each finding is rendered as its line and the first line of the code it covers. */
     private List<String> analyze(String cleanup, String contents) throws IOException {
         Path project = folder.getRoot().toPath();
         Path file = project.resolve(SOURCE);
         Files.createDirectories(file.getParent());
         Files.writeString(file, contents, StandardCharsets.UTF_8);
-        Path profile = project.resolve("cleanups.xml");
-        Files.writeString(profile, "<profiles><profile><setting id=\"" + cleanup
-                + "\" value=\"true\"/></profile></profiles>", StandardCharsets.UTF_8);
+        Path profile = writeProfile(cleanup);
 
         List<String> rendered = new ArrayList<>();
         for (EclipseCleanupRunner.Diagnostic finding : EmbeddedEclipseCleanupRunner.run(project,

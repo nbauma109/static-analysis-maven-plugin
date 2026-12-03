@@ -133,6 +133,31 @@ fixture_maven -B -ntp -f "$embedded_fixture" process-test-classes \
     | tee "$logs/embedded-eclipse-profile.log"
 grep -F 'Eclipse cleanup analysis: 1 violation(s).' "$logs/embedded-eclipse-profile.log"
 
+returned_profile="$(pwd)/src/it/embedded-eclipse/eclipse-return-expression.xml"
+fixture_maven -B -ntp -o -f "$embedded_fixture" process-test-classes \
+    -DstaticAnalysis.failOnViolation=false \
+    -DstaticAnalysis.enabledRules=java:S1488 \
+    "-DstaticAnalysis.eclipseCleanupProfile=$returned_profile" \
+    | tee "$logs/embedded-eclipse-returned.log"
+grep -E '\[WARNING\].*ReturnedExpression\.java:[0-9]+.*\[java:S1488\]' \
+    "$logs/embedded-eclipse-returned.log"
+grep -F 'Eclipse cleanup analysis: 0 violation(s).' "$logs/embedded-eclipse-returned.log"
+grep -F 'Duplicate Eclipse findings suppressed: 1.' "$logs/embedded-eclipse-returned.log"
+fixture_maven -B -ntp -o -f "$embedded_fixture" process-test-classes \
+    -DstaticAnalysis.failOnViolation=false \
+    -DstaticAnalysis.enabledRules=java:S1488 \
+    -DstaticAnalysis.eclipseDuplicatePolicy=none \
+    "-DstaticAnalysis.eclipseCleanupProfile=$returned_profile" \
+    | tee "$logs/embedded-eclipse-returned-both.log"
+grep -F 'Eclipse cleanup analysis: 1 violation(s).' "$logs/embedded-eclipse-returned-both.log"
+grep -F 'Duplicate Eclipse findings suppressed: 0.' "$logs/embedded-eclipse-returned-both.log"
+fixture_maven -B -ntp -o -f "$embedded_fixture" process-test-classes \
+    -DstaticAnalysis.failOnViolation=false \
+    "-DstaticAnalysis.eclipseCleanupProfile=$returned_profile" \
+    | tee "$logs/embedded-eclipse-returned-only.log"
+grep -F 'Eclipse cleanup analysis: 1 violation(s).' "$logs/embedded-eclipse-returned-only.log"
+grep -F 'Duplicate Eclipse findings suppressed: 0.' "$logs/embedded-eclipse-returned-only.log"
+
 unsupported_profile="$(pwd)/src/it/embedded-eclipse/eclipse-unsupported-cleanup.xml"
 if fixture_maven -B -ntp -f "$embedded_fixture" process-test-classes \
     "-DstaticAnalysis.eclipseCleanupProfile=$unsupported_profile" \

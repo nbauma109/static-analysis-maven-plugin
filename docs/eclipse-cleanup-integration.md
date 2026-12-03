@@ -67,10 +67,13 @@ the four cleanups reported:
 | `cleanup.one_if_rather_than_duplicate_blocks_that_fall_through` | 66 (44) | None of the 76 open `S1871` findings is on the same file and line |
 | `cleanup.invert_equals` | 11 (5) | `S1132` is not active in the project's quality profile, so there is nothing to compare |
 
-These counts have not been compared with a real Eclipse run. No duplicate
-suppression is configured for these cleanups, so `return_expression` and an
-active `S1488` both report an unannotated declaration that is immediately
-returned.
+These counts have not been compared with a real Eclipse run.
+
+With the default `prefer-sonar` duplicate policy, a `return_expression` finding
+is suppressed when an active `S1488` reports the initializer of the same
+declaration, so that declaration is warned about once. Assignments, annotated
+declarations and every finding without a matching Sonar report remain. No
+duplicate suppression is configured for the other three cleanups.
 
 The Maven goal and the Gradle `staticAnalysis` task use the embedded engine for
 production sources whenever no Eclipse executable is configured. The Gradle
