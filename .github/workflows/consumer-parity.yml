@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: nbauma109/sonarcloud-issues-action
-          ref: d9f8b0d3794d27874514e0459b8e60d8141600b0
+          ref: 1b6d6c6881170e49acd45c2c8afa57e19e98c20f
           path: reporter
           persist-credentials: false
       - name: Retrieve complete historical inventory
