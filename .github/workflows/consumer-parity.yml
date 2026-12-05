@@ -1,0 +1,123 @@
+name: Consumer SonarCloud parity
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consumer-parity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: jd-util, java: '17', build: maven }
+          - { project: jd-core, java: '17', build: maven }
+          - { project: jd-core-v0, java: '17', build: maven }
+          - { project: transformer-api, java: '25', build: maven }
+          - { project: netbeans-visual-diff-standalone, java: '21', build: maven }
+          - { project: procyon, java: '17', build: gradle }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: nbauma109/sonarcloud-issues-action
+          ref: d9f8b0d3794d27874514e0459b8e60d8141600b0
+          path: reporter
+          persist-credentials: false
+      - name: Retrieve complete historical inventory
+        id: history
+        env:
+          GH_REPO: nbauma109/${{ matrix.project }}
+          SONAR_PROJECT: ''
+          SONAR_BRANCH: master
+        run: python3 reporter/scripts/history.py
+      - name: Resolve analyzed revision
+        id: revision
+        env:
+          INVENTORY: ${{ steps.history.outputs.historical-inventory }}
+        run: |
+          set -euo pipefail
+          revision="$(jq -er '.revision | select(type == "string" and test("^[0-9a-f]{40}$"))' "$INVENTORY")"
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+          mkdir -p parity
+          cp "$INVENTORY" parity/cloud.json
+      - uses: actions/checkout@v7
+        with:
+          repository: nbauma109/${{ matrix.project }}
+          ref: ${{ steps.revision.outputs.sha }}
+          path: consumer
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            ${{ matrix.java }}
+      - name: Install candidate Maven plugin
+        if: matrix.build == 'maven'
+        run: mvn -B -ntp -DskipTests -Dgpg.skip=true install
+      - uses: gradle/actions/setup-gradle@v6
+        if: matrix.build == 'gradle'
+        with:
+          gradle-version: '9.9.2'
+      - name: Install candidate Gradle plugin
+        if: matrix.build == 'gradle'
+        run: gradle -p gradle-plugin publishToMavenLocal
+      - name: Collect local Maven findings
+        if: matrix.build == 'maven'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("pom.xml").getroot().find("{*}version").text)')"
+          cd consumer
+          if [[ -f .github/maven-settings.xml ]]; then
+            install -D .github/maven-settings.xml "$HOME/.m2/settings.xml"
+          fi
+          mvn -B -ntp -DskipTests -Dgpg.skip=true -DstaticAnalysis.skip=true test-compile
+          mvn -B -ntp -Dgpg.skip=true -DstaticAnalysis.profile=sonar-way -DstaticAnalysis.failOnViolation=false \
+            "io.github.nbauma109:static-analysis-maven-plugin:$version:check" \
+            "io.github.nbauma109:static-analysis-maven-plugin:$version:check-tests" \
+            2>&1 | tee ../parity/local.log
+      - name: Collect local Gradle findings
+        if: matrix.build == 'gradle'
+        run: |
+          set -euo pipefail
+          cd consumer
+          ./gradlew --no-daemon --max-workers=2 --no-parallel --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError' \
+            -PstaticAnalysis.failOnViolation=false --continue \
+            --init-script gradle/static-analysis.gradle staticAnalysis staticAnalysisTests \
+            2>&1 | tee ../parity/gradle.log
+          python3 ../scripts/normalize-gradle-parity.py ../parity/gradle.log > ../parity/local.log
+      - name: Compare revision-matched inventories
+        env:
+          REVISION: ${{ steps.revision.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C consumer rev-parse HEAD)" = "$REVISION"
+          python3 scripts/compare-sonar-inventories.py \
+            --local parity/local.log --cloud parity/cloud.json --source-root consumer \
+            --local-revision "$REVISION" --cloud-revision "$(jq -er .revision parity/cloud.json)" \
+            | tee parity/comparison.json
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: parity-${{ matrix.project }}
+          path: parity/
+          if-no-files-found: warn
+          retention-days: 30
